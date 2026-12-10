@@ -372,3 +372,9 @@ html.chat-cheio { overflow: hidden; }
 .bv .bv-metas button { font-size: 1rem; }
 .bv-hora { width: 100%; }
 .bv-lista .ico { color: var(--verde); }
+
+/* Celular: a barra de períodos quebra em linhas em vez de esconder opções */
+@media (max-width: 560px) {
+  .segmentos { flex-wrap: wrap; overflow-x: visible; }
+  .segmentos button { flex: 1 1 auto; }
+}

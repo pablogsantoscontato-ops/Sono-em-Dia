@@ -197,7 +197,7 @@ export function montar(el, params) {
         cel += `<i class="ca-d cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" title="${D.fmtData(iso)}${r ? ': ' + D.fmtDur(ef) : ''}"></i>`;
       }
       if (antesIni(a, m)) { html += `<div class="ca-mes ca-mes-antes" aria-hidden="true"><span class="ca-nome">${MESES[m - 1]}<small>antes do site</small></span><span class="ca-grade">${cel}</span></div>`; continue; }
-      html += `<button type="button" class="ca-mes" data-abrir-mes="${a}-${m}" aria-label="Abrir ${MESES[m - 1]} de ${a}: ${n} noites registradas">
+      html += `<button type="button" class="ca-mes" data-abrir-mes="${a}-${m}" aria-label="Abrir ${MESES[m - 1]} de ${a}: ${n} ${n === 1 ? 'noite registrada' : 'noites registradas'}">
         <span class="ca-nome">${MESES[m - 1]}<small>${n ? n + (n === 1 ? ' noite' : ' noites') : '—'}</small></span><span class="ca-grade">${cel}</span></button>`;
     }
     corpo.innerHTML = html + '</div><p class="mini cal-ano-dica">Toque em um mês para abri-lo.</p>';

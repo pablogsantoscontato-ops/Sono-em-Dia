@@ -163,10 +163,10 @@ export function montar(el) {
     if (!r.n) return `<div class="card span-all">${htmlVazio('Sem registros neste período. Escolha outro filtro ou registre noites.')}</div>`;
     return [
       tile('lua', 'Média diária', D.fmtDur(r.media, true), `Na cama: ${D.fmtDur(r.mediaCama, true)}`),
-      tile('zzz', 'Total no período', D.fmtDur(r.total, true), `${r.n} noites registradas`),
+      tile('zzz', 'Total no período', D.fmtDur(r.total, true), `${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`),
       tile('estrela', 'Melhor noite', D.fmtDur(C.efetivo(r.melhor), true), D.fmtData(r.melhor.dataDormir)),
       tile('menos', 'Noite mais curta', D.fmtDur(C.efetivo(r.pior), true), D.fmtData(r.pior.dataDormir)),
-      tile('metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} noites`),
+      tile('metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}`),
       tile('relogio', 'Regularidade', reg.score !== null ? `${reg.score}<small>/100</small>` : '—', reg.rotulo),
       tile(ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (ev >= 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
     ].join('');

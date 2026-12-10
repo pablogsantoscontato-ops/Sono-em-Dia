@@ -56,6 +56,8 @@ const INTENCOES = [
     frases: ['quantas horas', 'quanto dormi', 'quanto tempo dormi', 'sono suficiente', 'minha media de sono', 'total do mes', 'horas de sono', 'dormi ontem', 'ultima noite', 'dormi essa semana', 'dormi esta semana', 'quanto eu dormi'],
     palavras: ['duracao', 'dormi', 'horas', 'total', 'media', 'suficiente'],
     confirmar: (c) => c.periodo === 'mes' ? 'Entendi que você quer saber o total de horas dormidas neste mês. É isso?'
+      : c.periodo === 'mesPassado' ? 'Entendi que você quer saber o total de horas dormidas no mês passado. É isso?'
+      : c.periodo === 'semanaPassada' ? 'Entendi que você quer saber sua média de sono na semana passada (de 8 a 14 dias atrás). É isso?'
       : c.periodo === 'ontem' ? 'Entendi que você quer saber quanto dormiu na última noite registrada. É isso?'
         : 'Entendi que você quer saber sua média de sono desta semana. É isso?',
   },
@@ -87,8 +89,8 @@ const INTENCOES = [
   },
   {
     id: 'estatisticas', nome: 'Estatísticas e evolução', exemplo: 'Como está minha evolução?',
-    frases: ['minha evolucao', 'como esta minha evolucao', 'estou dormindo bem', 'ultimos dias', 'minha semana', 'minhas estatisticas', 'comparar com a semana passada', 'melhorei', 'piorei', 'como estou'],
-    palavras: ['evolucao', 'estatistica', 'estatisticas', 'comparacao', 'regularidade', 'grafico', 'tendencia', 'resumo', 'melhorei', 'piorei'],
+    frases: ['minha evolucao', 'como esta minha evolucao', 'estou dormindo bem', 'ultimos dias', 'minha semana', 'minhas estatisticas', 'comparar com a semana passada', 'compare', 'compara', 'com a passada', 'com a anterior', 'melhorei', 'piorei', 'como estou'],
+    palavras: ['evolucao', 'estatistica', 'estatisticas', 'comparacao', 'comparar', 'compare', 'compara', 'versus', 'regularidade', 'grafico', 'tendencia', 'resumo', 'melhorei', 'piorei'],
     confirmar: (c) => c.bem ? 'Entendi que você quer saber se está dormindo bem, olhando média, regularidade e meta. É isso?'
       : 'Entendi que você quer ver sua evolução em relação à semana anterior. É isso?',
   },
@@ -113,7 +115,9 @@ const NAO = ['nao', 'n', 'nao e isso', 'outra coisa', 'errado', 'negativo', 'nop
 /* ---------- Extração de contexto (período, horários, calculadora) ---------- */
 function extrairContexto(n) {
   const c = {};
-  if (/\bmes\b|mensal/.test(n)) c.periodo = 'mes';
+  if (/mes passado|ultimo mes|mes anterior/.test(n)) c.periodo = 'mesPassado';
+  else if (/semana passada|ultima semana|semana anterior/.test(n)) c.periodo = 'semanaPassada';
+  else if (/\bmes\b|mensal/.test(n)) c.periodo = 'mes';
   else if (/ontem|ultima noite|essa noite|esta noite|hoje/.test(n)) c.periodo = 'ontem';
   else c.periodo = 'semana';
   if (/dormindo bem|estou bem|como estou/.test(n)) c.bem = true;
@@ -185,6 +189,18 @@ const SEM_DADOS = 'Ainda não encontrei registros suficientes para isso. Registr
 /* ---------- Respostas ---------- */
 const RESPOSTAS = {
   duracao(ctx, d) {
+    if (ctx.periodo === 'mesPassado') {
+      const hoje = D.lerData(D.hojeISO());
+      const m = C.totalMes(D.paraISO(hoje.m === 1 ? hoje.a - 1 : hoje.a, hoje.m === 1 ? 12 : hoje.m - 1, 1));
+      if (!m.n) return `Não há registros em ${D.fmtMesAno(m.a, m.m)}.`;
+      return `Em ${D.fmtMesAno(m.a, m.m)} você somou ${h(m.total)} de sono efetivo em ${m.n} ${m.n === 1 ? 'noite registrada' : 'noites registradas'}. Média de ${h(m.media)} por noite registrada.`;
+    }
+    if (ctx.periodo === 'semanaPassada') {
+      const fim = D.somarDias(D.hojeISO(), -7), ini = D.somarDias(D.hojeISO(), -13);
+      const r = C.resumo(C.noPeriodo(ini, fim));
+      if (!r.n) return `Não há registros na semana passada (${D.fmtData(ini)} a ${D.fmtData(fim)}).`;
+      return `Na semana passada (${D.fmtData(ini)} a ${D.fmtData(fim)}) você registrou ${r.n} ${r.n === 1 ? 'noite' : 'noites'}, somando ${h(r.total)} de sono. Média de ${h(r.media)} por noite, contra uma meta de ${h(d.meta)}. Atingiu a meta em ${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}.`;
+    }
     if (ctx.periodo === 'mes') {
       const m = d.mes;
       if (!m.n) return `Ainda não há registros em ${D.fmtMesAno(m.a, m.m)} (sem registros neste período).`;
@@ -198,7 +214,7 @@ const RESPOSTAS = {
     }
     const s = d.semana;
     if (!s.n) return 'Não há registros nos últimos 7 dias. ' + SEM_DADOS;
-    return `Nos últimos 7 dias você registrou ${s.n} ${s.n === 1 ? 'noite' : 'noites'}, somando ${h(s.total)} de sono. Sua média é de ${h(s.media)} por noite, contra uma meta de ${h(d.meta)}. Você atingiu a meta em ${s.atingidas} de ${s.n} noites.`;
+    return `Nos últimos 7 dias você registrou ${s.n} ${s.n === 1 ? 'noite' : 'noites'}, somando ${h(s.total)} de sono. Sua média é de ${h(s.media)} por noite, contra uma meta de ${h(d.meta)}. Você atingiu a meta em ${s.atingidas} de ${s.n} ${s.n === 1 ? 'noite' : 'noites'}.`;
   },
   cansaco(ctx, d) {
     const s = d.semana;
@@ -238,7 +254,7 @@ const RESPOSTAS = {
     const s = d.semana;
     let txt = `Sua meta é de ${h(d.meta)} por noite, deitando às ${d.metasCfg.horaDormir} e acordando às ${d.metasCfg.horaAcordar}.`;
     if (!s.n) return txt + ' Ainda não há registros nos últimos 7 dias para medir o progresso.';
-    txt += ` Nos últimos 7 dias você atingiu a meta em ${s.atingidas} de ${s.n} noites registradas (${s.pct}%), com média de ${h(s.media)}.`;
+    txt += ` Nos últimos 7 dias você atingiu a meta em ${s.atingidas} de ${s.n} ${s.n === 1 ? 'noite registrada' : 'noites registradas'} (${s.pct}%), com média de ${h(s.media)}.`;
     if (d.sequencia.atual) txt += ` Você está em uma sequência de ${d.sequencia.atual} ${d.sequencia.atual === 1 ? 'noite' : 'noites'} seguidas na meta!`;
     if (d.evolucao !== null) txt += d.evolucao >= 0 ? ` Você dormiu ${h(d.evolucao)} a mais por noite do que na semana anterior.` : ` Você dormiu ${h(-d.evolucao)} a menos por noite do que na semana anterior.`;
     return txt;
@@ -255,7 +271,7 @@ const RESPOSTAS = {
     }
     if (d.evolucao === null) return `Nos últimos 7 dias sua média foi ${h(s.media)}. Ainda não há registros suficientes na semana anterior para comparar.`;
     const ant = d.semanaAnterior;
-    return `Nos últimos 7 dias sua média foi ${h(s.media)}; na semana anterior, ${h(ant.media)}. ` + (d.evolucao >= 0 ? `Você está dormindo ${h(d.evolucao)} a mais por noite.` : `Você está dormindo ${h(-d.evolucao)} a menos por noite.`) + ` Meta atingida em ${s.atingidas} de ${s.n} noites.`;
+    return `Nos últimos 7 dias sua média foi ${h(s.media)}; na semana anterior, ${h(ant.media)}. ` + (d.evolucao >= 0 ? `Você está dormindo ${h(d.evolucao)} a mais por noite.` : `Você está dormindo ${h(-d.evolucao)} a menos por noite.`) + ` Meta atingida em ${s.atingidas} de ${s.n} ${s.n === 1 ? 'noite' : 'noites'}.`;
   },
   melhorar(ctx, d) {
     let foco = '';

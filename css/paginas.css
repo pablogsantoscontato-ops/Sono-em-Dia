@@ -423,3 +423,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 @media (max-width: 560px) { .aj-campos { grid-template-columns: 1fr; gap: 0; } .aj-campos dd { margin-bottom: 8px; } }
 .aj-exemplo { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--acento); background: var(--card-2); border-radius: 0 8px 8px 0; font-size: .88rem; }
 .aj-link { margin-top: 12px; }
+
+/* Configurações: a cópia de segurança ocupa a largura toda (relatório de importação precisa de espaço) */
+.grade-config { grid-auto-flow: row dense; }
+.grade-config #sec-backup { grid-column: 1 / -1; }
+#sec-backup .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }

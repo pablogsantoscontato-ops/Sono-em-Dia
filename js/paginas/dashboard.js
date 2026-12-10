@@ -96,7 +96,7 @@ export function montar(el) {
       <div class="tile-cab"><span class="tile-ic">${icone('subir')}</span><span>Progresso semanal</span></div>
       <div class="tile-valor"><span class="conta" data-n="${ind.progresso ?? ''}">${ind.progresso ?? '—'}</span>${ind.progresso !== null ? '<small>%</small>' : ''}</div>
       <div class="barra"><div class="barra-valor" data-alvo="${ind.progresso ?? 0}"></div></div>
-      <div class="tile-desc">${sem.n ? `Meta atingida em ${sem.atingidas} de ${sem.n} noites` : 'Sem registros neste período'}</div>
+      <div class="tile-desc">${sem.n ? `Meta atingida em ${sem.atingidas} de ${sem.n} ${sem.n === 1 ? 'noite' : 'noites'}` : 'Sem registros neste período'}</div>
     </article>
     ${cardIndicador({ ic: 'relogio', titulo: 'Regularidade', valor: ind.regularidade.score !== null ? `<span class="conta" data-n="${ind.regularidade.score}">${ind.regularidade.score}</span>` : '—', unidade: ind.regularidade.score !== null ? '/100' : '', desc: ind.regularidade.score !== null ? `${ind.regularidade.rotulo} · variação de ~${Math.round(ind.regularidade.desvioDormir)} min ao deitar` : 'Dados insuficientes (mín. 3 noites em 14 dias)', spark: sparkline(serieDormir, { cor: 'var(--ciano)' }) })}
     ${cardIndicador({ ic: ev !== null && ev < 0 ? 'descer' : 'subir', titulo: 'Evolução', valor: evTxt, desc: ev === null ? 'Dados insuficientes para comparar' : `vs. semana anterior (${D.fmtDur(ind.semanaAnterior.media, true)})`, spark: sparkline(serie14, { cor: ev !== null && ev < 0 ? 'var(--amarelo)' : 'var(--verde)' }), extra: ev !== null ? `<span class="pilula ${ev >= 0 ? 'verde' : 'amarelo'}" style="margin-left:auto">${ev >= 0 ? 'melhorou' : 'caiu'}</span>` : '' })}

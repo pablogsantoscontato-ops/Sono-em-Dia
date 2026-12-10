@@ -35,11 +35,15 @@ export async function lerArquivo(arq) {
   const ehCSV = /\.csv$/i.test(arq.name) || /csv/.test(arq.type || '');
   const ehJSON = /\.json$/i.test(arq.name) || /json/.test(arq.type || '');
   if (!ehCSV && !ehJSON) return { ok: false, erro: 'Formato não reconhecido. Use o arquivo .json ("Baixar cópia dos meus dados") ou a planilha .csv baixada aqui no site.' };
-  const texto = (await arq.text()).replace(/^\ufeff/, '');
+  let texto;
+  try { texto = (await arq.text()).replace(/^\ufeff/, ''); } catch { return { ok: false, erro: 'Não foi possível abrir o arquivo. Tente escolher de novo.' }; }
   if (ehCSV) return lerCSV(texto);
   let obj;
   try { obj = JSON.parse(texto); } catch { return { ok: false, erro: 'O arquivo está corrompido ou incompleto: não foi possível ler o conteúdo. Baixe a cópia de novo no aparelho de origem.' }; }
-  if (obj && typeof obj === 'object' && !Array.isArray(obj.registros) && obj.app !== 'Sono em Dia') return { ok: false, erro: 'Este arquivo não é uma cópia do Sono em Dia (parece ser de outro aplicativo).' };
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, erro: 'Arquivo não reconhecido. Use uma cópia exportada pelo Sono em Dia.' };
+  if (obj.app && obj.app !== 'Sono em Dia') return { ok: false, erro: `Este arquivo é de outro aplicativo (${String(obj.app).slice(0, 30)}), não do Sono em Dia.` };
+  if (!Array.isArray(obj.registros) && !obj.app) return { ok: false, erro: 'Este arquivo não é uma cópia do Sono em Dia (parece ser de outro aplicativo).' };
+  if (Array.isArray(obj.registros) && obj.registros.length && obj.registros.every((r) => r && r.materia && !r.dataDormir)) return { ok: false, erro: 'Este arquivo parece ser de um app de estudos, não do Sono em Dia.' };
   const an = A.analisarBackup(obj);
   if (!an.ok) return { ok: false, erro: an.erro };
   an.formato = 'json';

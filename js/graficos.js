@@ -73,7 +73,7 @@ function adaptar(cfg, caixa) {
   caixa.classList.toggle('g-medio', !circular && reais > 3 && reais <= 7);
   if (circular) return { reais: 99, rotulos };
   const cel = ehCelular();
-  if (cfg.categorias) return { reais, rotulos, semNota: true };
+  if (cfg.categorias) return { reais, rotulos, semNota: true, extra: { scales: { x: { ticks: { autoSkip: false, maxRotation: 0 } }, y: { ticks: { autoSkip: false } } } } };
   ds.forEach((d) => {
     const tipo = d.type || cfg.tipo;
     if (tipo === 'line' && d.borderDash === undefined) {

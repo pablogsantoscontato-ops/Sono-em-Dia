@@ -147,7 +147,7 @@ export function fmtDur(min, curto = false) {
   const neg = min < 0; let v = Math.round(Math.abs(min));
   const h = Math.floor(v / 60), m = v % 60;
   let s;
-  if (curto) s = m ? `${h}h${pad(m)}` : `${h}h`;
+  if (curto) s = !h ? `${m}min` : m ? `${h}h${pad(m)}` : `${h}h`;
   else s = h && m ? `${h}h ${m}min` : h ? `${h}h` : `${m}min`;
   return (neg ? '−' : '') + s;
 }

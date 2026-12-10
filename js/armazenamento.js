@@ -39,6 +39,9 @@ export function registros() {
   if (!cacheRegistros) {
     const lista = ler(CH.registros, []);
     cacheRegistros = Array.isArray(lista) ? lista.filter((r) => validarRegistro(r).ok) : [];
+    // id repetido (ex.: cópia antiga): ganha um novo para editar/excluir não afetar outra noite
+    const vistos = new Set();
+    cacheRegistros.forEach((r) => { if (vistos.has(r.id)) r.id = novoId(); vistos.add(r.id); });
     cacheRegistros.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
   }
   return cacheRegistros;
@@ -53,7 +56,9 @@ function salvarRegistros(lista) {
 export const registroPorData = (iso) => registros().find((r) => r.dataDormir === iso) || null;
 export const registroPorId = (id) => registros().find((r) => r.id === id) || null;
 
-const novoId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Id único: horário + contador crescente + sorteio (o contador evita colisões ao criar muitos no mesmo milissegundo).
+let contadorId = 0;
+function novoId() { return 'r' + Date.now().toString(36) + (contadorId++ % 1679616).toString(36).padStart(4, '0') + Math.random().toString(36).slice(2, 6); }
 
 const numOuNull = (v, max) => {
   if (v === '' || v === null || v === undefined) return null;
@@ -129,14 +134,17 @@ export const temDemonstracao = () => registros().some((r) => r.demo);
 export function adicionarVarios(lista) {
   const atuais = registros().slice();
   const datas = new Set(atuais.map((r) => r.dataDormir));
+  const ids = new Set(atuais.map((r) => r.id));
   let n = 0;
   for (const r of lista) {
     if (datas.has(r.dataDormir)) continue;
     const v = validarRegistro(r);
-    if (v.ok) { atuais.push(v.registro); datas.add(r.dataDormir); n++; }
+    if (!v.ok) continue;
+    while (ids.has(v.registro.id)) v.registro.id = novoId();
+    ids.add(v.registro.id); atuais.push(v.registro); datas.add(r.dataDormir); n++;
   }
-  salvarRegistros(atuais);
-  return n;
+  // -1 = o navegador não conseguiu gravar (armazenamento cheio)
+  return salvarRegistros(atuais) ? n : -1;
 }
 
 /* ---------- Metas e preferências ---------- */

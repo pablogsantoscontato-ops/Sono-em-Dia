@@ -121,7 +121,7 @@ export function montar(el) {
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
   $('#c-mascote', el).addEventListener('change', (e) => { A.salvarPrefs({ mascote: e.target.checked }); aviso(e.target.checked ? 'Assistente flutuante ativado.' : 'Assistente flutuante oculto.'); });
 
-  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); aviso(`${n} ${n === 1 ? 'noite' : 'noites'} de demonstração ${n === 1 ? 'carregada' : 'carregadas'}.`); render(); });
+  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); if (n < 0) { aviso('O navegador está sem espaço para guardar os dados de demonstração.', 'erro'); return; } aviso(`${n} ${n === 1 ? 'noite' : 'noites'} de demonstração ${n === 1 ? 'carregada' : 'carregadas'}.`); render(); });
   $('#demo-rem', el)?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: 'Remover demonstração?', texto: 'Apenas os registros marcados como demonstração serão apagados.', ok: 'Remover', perigo: true }))) return;
     const n = A.removerDemonstracao(); aviso(`${n} registros de demonstração removidos.`); render();
