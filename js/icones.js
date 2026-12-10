@@ -60,30 +60,27 @@ export function icone(nome, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nome] || P.sobre}</svg>`;
 }
 
-/* Mini logo: lua crescente + estrela em gradiente roxo → azul. */
+/* Logo: quadrado azul-noite com lua crescente e estrela âmbar (cores fixas da marca). */
 let uid = 0;
 export function logo(tamanho = 32) {
-  const id = 'lg' + (++uid);
   return `<svg class="logo-svg" width="${tamanho}" height="${tamanho}" viewBox="0 0 64 64" aria-hidden="true">
-  <defs><linearGradient id="${id}" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#${id})" opacity=".16"/>
-  <path d="M38.5 12.5A20 20 0 1 0 51.5 41 16 16 0 0 1 38.5 12.5Z" fill="url(#${id})"/>
-  <path class="logo-estrela" d="M45 14l1.6 3.9 3.9 1.6-3.9 1.6L45 25l-1.6-3.9-3.9-1.6 3.9-1.6Z" fill="#C4B5FD"/>
+  <rect width="64" height="64" rx="14" fill="#2B3FA8"/>
+  <path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#FFFFFF"/>
+  <path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F0B44C"/>
 </svg>`;
 }
 
-/* Mascote: lua com carinha sonolenta. */
+/* Mascote: lua cheia com carinha sonolenta, em tom quente. */
 export function mascote(tamanho = 52) {
   const id = 'ms' + (++uid);
   return `<svg class="mascote-svg" width="${tamanho}" height="${tamanho}" viewBox="0 0 64 64" aria-hidden="true">
-  <defs><linearGradient id="${id}" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
-  <circle cx="32" cy="32" r="26" fill="url(#${id})"/>
-  <circle cx="40" cy="22" r="20" fill="#0B1226" opacity=".18"/>
-  <g class="mascote-olhos" stroke="#0B1226" stroke-width="2.6" stroke-linecap="round" fill="none">
+  <defs><clipPath id="${id}"><circle cx="32" cy="32" r="26"/></clipPath></defs>
+  <circle cx="32" cy="32" r="26" fill="#F6D58E"/>
+  <g clip-path="url(#${id})"><circle cx="20" cy="18" r="5" fill="#E9BF68" opacity=".6"/><circle cx="46" cy="46" r="6" fill="#E9BF68" opacity=".5"/><circle cx="48" cy="22" r="3" fill="#E9BF68" opacity=".6"/></g>
+  <g class="mascote-olhos" stroke="#3A2A12" stroke-width="2.6" stroke-linecap="round" fill="none">
     <path d="M20 31q4 3.5 8 0"/><path d="M36 31q4 3.5 8 0"/>
   </g>
-  <path d="M28 40q4 3 8 0" stroke="#0B1226" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-  <circle cx="19" cy="38" r="3" fill="#F9A8D4" opacity=".55"/><circle cx="45" cy="38" r="3" fill="#F9A8D4" opacity=".55"/>
-  <text x="46" y="16" font-size="10" font-weight="700" fill="#E0E7FF" font-family="system-ui">z</text>
+  <path d="M28 40q4 3 8 0" stroke="#3A2A12" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <circle cx="19" cy="38" r="3" fill="#F29C7A" opacity=".45"/><circle cx="45" cy="38" r="3" fill="#F29C7A" opacity=".45"/>
 </svg>`;
 }

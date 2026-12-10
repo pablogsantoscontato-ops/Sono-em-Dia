@@ -1,100 +1,114 @@
 /* ==========================================================
    Design tokens — Sono em Dia
-   Base: paleta roxo/azul do projeto adaptada às referências
-   (fundo azul-noite profundo, cards em vidro, anéis e ondas em gradiente).
+   Identidade sóbria de produto: uma cor de marca (azul-noite),
+   um acento quente (âmbar, "luz da lua"), neutros e superfícies planas.
+   Os nomes --roxo/--roxo-2 foram mantidos por compatibilidade:
+   --roxo = cor de marca para fundos, --roxo-2 = marca para texto/ícones.
    ========================================================== */
+@font-face {
+  font-family: "Inter";
+  src: url("../vendor/fonts/inter-latin-wght.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
 :root {
-  /* Marca */
-  --roxo: #8B5CF6;
-  --roxo-2: #A78BFA;
-  --azul: #3B82F6;
-  --azul-escuro: #172554;
-  --ciano: #38BDF8;
-  --grad: linear-gradient(135deg, #8B5CF6 0%, #6366F1 50%, #3B82F6 100%);
-  --grad-suave: linear-gradient(135deg, rgba(139, 92, 246, .16), rgba(59, 130, 246, .12));
+  /* Marca (tema escuro — padrão) */
+  --roxo: #4A67E8;
+  --roxo-2: #93A8FF;
+  --azul: #4A67E8;
+  --ciano: #6CB4EE;
+  --acento: #F0B44C;
+  --sobre-marca: #FFFFFF;
+  --grad: var(--roxo);
+  --grad-suave: rgba(74, 103, 232, .14);
+  --marca-10: rgba(74, 103, 232, .10);
+  --marca-20: rgba(74, 103, 232, .22);
+  --marca-35: rgba(147, 168, 255, .45);
 
   /* Status em relação à meta */
-  --verde: #34D399;
-  --amarelo: #FBBF24;
-  --vermelho: #F87171;
+  --verde: #4CC38A;
+  --amarelo: #E5A93B;
+  --vermelho: #EF6B6B;
 
-  /* Superfícies (tema escuro — padrão) */
-  --fundo: #080D1B;
-  --fundo-2: #0B1226;
-  --card: rgba(17, 26, 46, .72);
-  --card-solido: #111A2E;
-  --card-2: rgba(30, 41, 70, .55);
-  --borda: rgba(148, 163, 184, .12);
-  --borda-2: rgba(148, 163, 184, .22);
-  --grade: rgba(148, 163, 184, .14);
-  --texto: #F8FAFC;
-  --texto-2: #94A3B8;
-  --texto-3: #64748B;
-  --sombra: 0 18px 40px -22px rgba(0, 0, 0, .75);
-  --sombra-hover: 0 22px 50px -20px rgba(76, 29, 149, .55);
-  --brilho-fundo: radial-gradient(1200px 600px at 85% -10%, rgba(99, 102, 241, .22), transparent 60%),
-                  radial-gradient(900px 500px at -10% 20%, rgba(139, 92, 246, .16), transparent 60%),
-                  radial-gradient(900px 600px at 50% 120%, rgba(37, 99, 235, .14), transparent 60%);
+  /* Superfícies */
+  --fundo: #0E1117;
+  --fundo-2: #12161E;
+  --card: #161B23;
+  --card-solido: #161B23;
+  --card-2: #1C222C;
+  --borda: #242B36;
+  --borda-2: #313947;
+  --grade: rgba(148, 160, 180, .14);
+  --texto: #E9ECF1;
+  --texto-2: #A3ABB8;
+  --texto-3: #6E7784;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .3);
+  --sombra-hover: 0 6px 18px -8px rgba(0, 0, 0, .6);
+  --sombra-flutuante: 0 12px 32px -12px rgba(0, 0, 0, .7);
+  --brilho-fundo: none;
 
   /* Tipografia */
-  --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --fonte-display: "Segoe UI Variable Display", "Segoe UI", -apple-system, "SF Pro Display", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fonte-display: var(--fonte);
   --fs-xs: .75rem;
   --fs-sm: .8125rem;
   --fs-md: .9375rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.5rem;
-  --fs-2xl: 2rem;
-  --fs-3xl: 2.75rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: 2.25rem;
 
   /* Espaçamentos */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e10: 40px;
 
   /* Bordas */
-  --r-sm: 10px;
-  --r: 16px;
-  --r-lg: 22px;
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 12px;
   --r-pill: 999px;
 
   /* Layout */
-  --sidebar: 264px;
-  --topo-movel: 58px;
-  --barra-inf: 68px;
+  --sidebar: 248px;
+  --topo-movel: 56px;
+  --barra-inf: 64px;
   --seguro-inf: env(safe-area-inset-bottom, 0px);
 
   /* Movimento */
-  --ease: cubic-bezier(.22, .8, .24, 1);
-  --t-rapido: .16s;
-  --t: .28s;
-  --t-lento: .6s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-rapido: .15s;
+  --t: .25s;
+  --t-lento: .5s;
 
   color-scheme: dark;
 }
 
 /* Tema claro */
 :root[data-tema="claro"] {
-  --roxo: #7C3AED;
-  --roxo-2: #8B5CF6;
-  --azul: #2563EB;
-  --ciano: #0284C7;
-  --verde: #059669;
-  --amarelo: #D97706;
-  --vermelho: #DC2626;
-  --fundo: #F4F6FB;
-  --fundo-2: #EEF1FA;
-  --card: rgba(255, 255, 255, .82);
+  --roxo: #3352D1;
+  --roxo-2: #2D49C2;
+  --azul: #3352D1;
+  --ciano: #1F7FC4;
+  --acento: #C9861A;
+  --grad-suave: rgba(51, 82, 209, .07);
+  --marca-10: rgba(51, 82, 209, .07);
+  --marca-20: rgba(51, 82, 209, .16);
+  --marca-35: rgba(51, 82, 209, .38);
+  --verde: #1F8F5B;
+  --amarelo: #B7791F;
+  --vermelho: #D14343;
+  --fundo: #F6F6F3;
+  --fundo-2: #FFFFFF;
+  --card: #FFFFFF;
   --card-solido: #FFFFFF;
-  --card-2: rgba(241, 245, 255, .9);
-  --borda: rgba(15, 23, 42, .08);
-  --borda-2: rgba(15, 23, 42, .14);
-  --grade: rgba(15, 23, 42, .08);
-  --texto: #0F172A;
-  --texto-2: #475569;
-  --texto-3: #94A3B8;
-  --sombra: 0 14px 34px -22px rgba(30, 41, 99, .35);
-  --sombra-hover: 0 20px 44px -20px rgba(91, 33, 182, .35);
-  --grad-suave: linear-gradient(135deg, rgba(139, 92, 246, .10), rgba(59, 130, 246, .08));
-  --brilho-fundo: radial-gradient(1200px 600px at 85% -10%, rgba(139, 92, 246, .12), transparent 60%),
-                  radial-gradient(900px 500px at -10% 20%, rgba(59, 130, 246, .10), transparent 60%);
+  --card-2: #F2F2EE;
+  --borda: #E4E3DE;
+  --borda-2: #D3D1CA;
+  --grade: rgba(30, 35, 45, .08);
+  --texto: #181B22;
+  --texto-2: #545A66;
+  --texto-3: #878C96;
+  --sombra: 0 1px 2px rgba(20, 24, 33, .05);
+  --sombra-hover: 0 6px 16px -8px rgba(20, 24, 33, .18);
+  --sombra-flutuante: 0 12px 32px -12px rgba(20, 24, 33, .28);
   color-scheme: light;
 }

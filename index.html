@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#080D1B">
+  <meta name="theme-color" content="#0E1117">
   <meta name="description" content="Sono em Dia — plataforma para acompanhar e analisar seus hábitos de sono: registros, gráficos, calendário, metas, planejador e assistente local.">
   <title>Sono em Dia</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="preload" href="vendor/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
@@ -28,14 +29,9 @@
 </head>
 <body>
   <div id="carregando" class="carregando" aria-hidden="true">
-    <svg class="carregando-logo" width="72" height="72" viewBox="0 0 64 64">
-      <defs><linearGradient id="lgc" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
-      <path d="M38.5 12.5A20 20 0 1 0 51.5 41 16 16 0 0 1 38.5 12.5Z" fill="url(#lgc)"/>
-      <path class="logo-estrela" d="M45 14l1.6 3.9 3.9 1.6-3.9 1.6L45 25l-1.6-3.9-3.9-1.6 3.9-1.6Z" fill="#C4B5FD"/>
-    </svg>
+    <svg class="carregando-logo" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2B3FA8"/><path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#FFFFFF"/><path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F0B44C"/></svg>
   </div>
 
-  <canvas id="fundo" aria-hidden="true"></canvas>
   <a class="pular" href="#conteudo" id="pular">Pular para o conteúdo</a>
 
   <aside class="sidebar" id="sidebar" aria-label="Navegação principal">

@@ -78,7 +78,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre suas horas de sono, metas, evolução, horários ideais ou peça dicas. Tudo funciona aqui mesmo, sem internet e sem IA externa.</p>`;
+      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre seu sono ou peça para eu fazer algo: <b>"dormi às 23h e acordei às 7h"</b> registra sua noite. Funciona aqui mesmo, sem internet e sem IA externa.</p>`;
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
     } else msgs.querySelector('.chat-boas')?.remove();
     if (est.respondendo) {

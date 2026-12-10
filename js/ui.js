@@ -32,7 +32,7 @@ export function aplicarPreferenciasVisuais() {
   html.classList.toggle('menos-mov', movimentoReduzido());
   html.classList.toggle('sem-anim', p.animacoes === 'desligadas');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = tema === 'claro' ? '#F4F6FB' : '#080D1B';
+  if (meta) meta.content = tema === 'claro' ? '#F6F6F3' : '#0E1117';
 }
 
 /* ---------- Avisos (toast) ---------- */

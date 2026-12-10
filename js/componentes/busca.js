@@ -52,7 +52,7 @@ export function criarBusca(raiz, op) {
       </div>
       <div class="busca-chips" role="group" aria-label="Filtrar por categoria">
         <button type="button" class="chip ativo" data-cat="" aria-pressed="true">Todas</button>
-        ${op.categorias.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false">${c.icone ? icone(c.icone) : ''}${c.nome}</button>`).join('')}
+        ${op.categorias.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="false">${c.nome}</button>`).join('')}
       </div>
       <div class="busca-info"><span class="busca-contador" aria-live="polite"></span><button type="button" class="btn btn-fantasma btn-peq busca-limpar-tudo" hidden>Limpar filtros</button></div>
     </div>
@@ -64,13 +64,15 @@ export function criarBusca(raiz, op) {
     const termos = normalizar(termo).split(' ').filter((t) => t.length > 1);
     let lista = indice;
     if (cats.size) lista = lista.filter((x) => cats.has(x.it.cat));
+    const extra = op.filtroExtra && op.filtroExtra();
+    if (extra) lista = lista.filter((x) => extra(x.it));
     if (termos.length) lista = lista.filter((x) => termos.every((t) => x.norm.includes(t)));
     return { lista: lista.map((x) => x.it), termos };
   }
 
   function render() {
     const { lista, termos } = filtrar();
-    const filtrando = !!termo.trim() || cats.size > 0;
+    const filtrando = !!termo.trim() || cats.size > 0 || !!(op.filtroExtra && op.filtroExtra());
     cont.textContent = `${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'}${filtrando ? '' : ' no total'}`;
     btnTudo.hidden = !filtrando;
     btnLimpar.hidden = !termo; atalho.hidden = !!termo;
@@ -90,7 +92,7 @@ export function criarBusca(raiz, op) {
       res.appendChild(v);
       return;
     }
-    const wrap = document.createElement('div');
+    const wrap = document.createElement(op.tagLista || 'div');
     wrap.className = op.classeLista || 'sanfona';
     lista.slice(0, limite).forEach((it, i) => { const n = op.renderItem(it, termos); n.classList.add('item-filtro'); n.style.animationDelay = Math.min(i * 40, 320) + 'ms'; wrap.appendChild(n); });
     res.appendChild(wrap);
@@ -105,7 +107,7 @@ export function criarBusca(raiz, op) {
   const renderDeb = debounce(() => { limite = porPagina; render(); }, 160);
   input.addEventListener('input', () => { termo = input.value; btnLimpar.hidden = !termo; renderDeb(); });
   btnLimpar.addEventListener('click', () => { input.value = ''; termo = ''; render(); input.focus(); });
-  btnTudo.addEventListener('click', () => { input.value = ''; termo = ''; cats.clear(); sincChips(); limite = porPagina; render(); });
+  btnTudo.addEventListener('click', () => { input.value = ''; termo = ''; cats.clear(); op.aoLimpar?.(); sincChips(); limite = porPagina; render(); });
   function sincChips() {
     $$('[data-cat]', raiz).forEach((c) => {
       const on = c.dataset.cat === '' ? cats.size === 0 : cats.has(c.dataset.cat);
@@ -122,6 +124,7 @@ export function criarBusca(raiz, op) {
 
   render();
   return {
+    atualizar() { render(); },
     abrirItem(id) {
       termo = ''; input.value = ''; cats.clear(); sincChips();
       const idx = op.itens.findIndex((x) => x.id === id);

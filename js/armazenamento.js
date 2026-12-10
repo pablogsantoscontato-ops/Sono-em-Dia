@@ -6,11 +6,11 @@
 import { lerData, lerHora, dataValida, horaValida, duracaoMin } from './datas.js';
 
 export const PREFIXO = 'sonoemdia:';
-export const VERSAO_DADOS = 1;
-const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat' };
+export const VERSAO_DADOS = 2;
+const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat', dicas: 'dicas' };
 
 export const METAS_PADRAO = { metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false };
 
 const ouvintes = new Set();
 let revisao = 0;
@@ -160,11 +160,37 @@ export function salvarPrefs(parcial) {
 }
 
 /* ---------- Backup ---------- */
+/* ---------- Dicas marcadas como "Vou praticar" ---------- */
+export function dicasPraticando() { const l = ler(CH.dicas, []); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; }
+export function alternarDicaPraticando(id) {
+  const l = dicasPraticando(); const i = l.indexOf(id);
+  if (i >= 0) l.splice(i, 1); else l.push(id);
+  gravar(CH.dicas, l); notificar('dicas');
+  return i < 0;
+}
+
+/* ---------- Backup ---------- */
 export function exportarBackup() {
+  let chat = null;
+  try { chat = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { chat = null; }
   return {
     app: 'Sono em Dia', versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
-    registros: registros(), metas: metas(), prefs: prefs(),
+    registros: registros(), metas: metas(), prefs: prefs(), dicas: dicasPraticando(),
+    chat: chat && Array.isArray(chat.mensagens) ? { mensagens: chat.mensagens } : null,
   };
+}
+
+/** Planilha CSV (abre no Excel / Google Planilhas). Separador ";" e BOM para acentos. */
+export function exportarCSV(calcular) {
+  const cab = ['Noite (data)', 'Dormiu às', 'Data ao acordar', 'Acordou às', 'Min. para pegar no sono', 'Despertares', 'Min. acordado à noite', 'Sensação (1-5)', 'Horas na cama', 'Horas de sono', 'Observação'];
+  const q = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const br = (iso) => iso.split('-').reverse().join('/');
+  const hh = (min) => (min / 60).toFixed(2).replace('.', ',');
+  const linhas = registros().map((r) => {
+    const c = calcular(r);
+    return [br(r.dataDormir), r.horaDormir, br(r.dataAcordar), r.horaAcordar, r.latencia, r.despertares, r.tempoAcordado, r.sensacao, hh(c.naCama), hh(c.efetivo), r.obs].map(q).join(';');
+  });
+  return '\ufeff' + [cab.join(';'), ...linhas].join('\r\n');
 }
 
 /** Valida um backup e retorna um relatório. Datas impossíveis (29/02 em ano comum, 31/04) são rejeitadas. */
@@ -180,7 +206,7 @@ export function analisarBackup(obj) {
     else if (datas.has(v.registro.dataDormir)) rejeitados.push({ linha: i + 1, data: r.dataDormir, motivo: 'Noite duplicada no arquivo.' });
     else { datas.add(v.registro.dataDormir); validos.push(v.registro); }
   });
-  return { ok: true, validos, rejeitados, metas: obj.metas, prefs: obj.prefs };
+  return { ok: true, validos, rejeitados, metas: obj.metas, prefs: obj.prefs, dicas: obj.dicas, chat: obj.chat };
 }
 
 export function aplicarBackup(analise, modo = 'mesclar') {
@@ -195,7 +221,32 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     const m = { ...METAS_PADRAO, ...analise.metas };
     if (lerHora(m.horaDormir) !== null) salvarMetas(m);
   }
-  return salvarRegistros(lista);
+  if (analise.prefs && typeof analise.prefs === 'object') {
+    const p = analise.prefs, atual = prefs(), novo = {};
+    if (typeof p.nome === 'string') novo.nome = p.nome.slice(0, 40);
+    if (['escuro', 'claro', 'sistema'].includes(p.tema)) novo.tema = p.tema;
+    if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
+    if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
+    gravar(CH.prefs, { ...atual, ...novo, boasVindas: true });
+  }
+  if (Array.isArray(analise.dicas)) {
+    const set = new Set(modo === 'substituir' ? [] : dicasPraticando());
+    analise.dicas.filter((x) => typeof x === 'string' && x.length < 40).forEach((x) => set.add(x));
+    gravar(CH.dicas, [...set]);
+  }
+  if (analise.chat && Array.isArray(analise.chat.mensagens)) {
+    let atual = null;
+    try { atual = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { atual = null; }
+    const vazio = !atual || !Array.isArray(atual.mensagens) || !atual.mensagens.length;
+    if (modo === 'substituir' || vazio) {
+      const msgs = analise.chat.mensagens.filter((m) => m && typeof m.texto === 'string' && (m.de === 'user' || m.de === 'bot'))
+        .slice(-100).map((m) => ({ id: String(m.id || '').slice(0, 30) || 'm' + Math.random().toString(36).slice(2), de: m.de, texto: m.texto.slice(0, 800), t: Number(m.t) || Date.now(), ...(Array.isArray(m.botoes) ? { botoes: m.botoes.slice(0, 8), usado: true } : {}) }));
+      gravar(CH.chat, { mensagens: msgs, pendente: null });
+    }
+  }
+  const ok = salvarRegistros(lista);
+  notificar('tudo');
+  return ok;
 }
 
 export function apagarTudo() {

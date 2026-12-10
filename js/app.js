@@ -6,8 +6,8 @@ import { icone, logo } from './icones.js';
 import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc } from './ui.js';
 import { prefs, salvarPrefs, aoMudar } from './armazenamento.js';
 import { destruirTodos } from './graficos.js';
-import { iniciarFundo } from './fundo.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
+import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
 
 let paginaAtual = null;
 let moduloAtual = null;
@@ -158,6 +158,14 @@ function iniciar() {
   document.addEventListener('keydown', atalhos);
   window.addEventListener('hashchange', navegar);
 
+  /* Páginas de leitura se atualizam sozinhas quando os dados mudam (ex.: noite salva pelo assistente). */
+  let tAtualizar = 0;
+  aoMudar((tipo) => {
+    if ((tipo === 'registros' || tipo === 'metas') && ['dashboard', 'estatisticas', 'calendario', 'metas'].includes(paginaAtual)) {
+      clearTimeout(tAtualizar);
+      tAtualizar = setTimeout(() => { if (!document.querySelector('.rapido-ok')) navegar(); }, 300);
+    }
+  });
   aoMudar((tipo) => {
     if (tipo === 'prefs' || tipo === 'tudo') {
       const temaAntes = document.documentElement.dataset.tema;
@@ -170,12 +178,12 @@ function iniciar() {
   window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('sonoemdia:')) location.reload(); });
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (prefs().tema === 'sistema') { aplicarPreferenciasVisuais(); rotuloTema(); navegar(); } });
 
-  iniciarFundo($('#fundo'));
   iniciarMascote();
   navegar().finally(() => {
     const c = $('#carregando');
     c.classList.add('saindo');
     setTimeout(() => c.remove(), 450);
+    if (deveMostrarBoasVindas()) setTimeout(abrirBoasVindas, 350);
   });
 }
 

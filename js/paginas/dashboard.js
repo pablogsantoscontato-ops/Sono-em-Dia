@@ -4,6 +4,7 @@ import * as C from '../calculos.js';
 import { registros, prefs, metas, temDemonstracao } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio } from '../ui.js';
+import { cardRegistroRapido, noitePassadaRegistrada } from '../registroRapido.js';
 import { graficoSobDemanda, cores, gradienteArea, corClasse, htmlVazio, hexAlpha } from '../graficos.js';
 
 function saudacao() {
@@ -165,6 +166,10 @@ export function montar(el) {
 
   // Animações de números e progresso
   const num = $('.anel-num', el);
+  if (!noitePassadaRegistrada()) {
+    const heroi = $('.heroi', el);
+    heroi.parentNode.insertBefore(cardRegistroRapido(() => window.dispatchEvent(new HashChangeEvent('hashchange'))), heroi);
+  }
   if (num) contar(num, +num.dataset.n);
   $$('.conta', el).forEach((c) => { if (c.dataset.n !== '') contar(c, +c.dataset.n); });
   animarProgresso(el);

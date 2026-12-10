@@ -6,6 +6,7 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, lerBruto, gravarBruto, removerBruto } from '../armazenamento.js';
+import { detectarComando, prepararComando, executarAcao } from './acoes.js';
 
 /* ---------- Limites (fáceis de ajustar) ---------- */
 export const LIMITES = {
@@ -28,7 +29,8 @@ export const getEstado = () => estado;
 export function assinar(fn) { assinantes.add(fn); return () => assinantes.delete(fn); }
 const avisar = (evento) => assinantes.forEach((fn) => { try { fn(evento); } catch (e) { console.error(e); } });
 
-(function carregar() {
+function carregar() {
+  estado.mensagens = []; estado.pendente = null;
   try {
     const bruto = lerBruto(CHAVE);
     if (!bruto) return;
@@ -36,7 +38,10 @@ const avisar = (evento) => assinantes.forEach((fn) => { try { fn(evento); } catc
     if (Array.isArray(o.mensagens)) estado.mensagens = o.mensagens.filter((m) => m && typeof m.texto === 'string').slice(-LIMITES.MAX_HISTORICO);
     if (o.pendente && typeof o.pendente === 'object') estado.pendente = o.pendente;
   } catch { estado.mensagens = []; }
-})();
+}
+carregar();
+/** Relê o histórico salvo (usado depois de restaurar um backup). */
+export function recarregarHistorico() { carregar(); avisar('limpo'); }
 
 /* ---------- Normalização ---------- */
 export function normalizarMensagem(txt) {
@@ -259,7 +264,7 @@ const RESPOSTAS = {
     return 'Dicas práticas: 1) durma e acorde em horários parecidos, inclusive no fim de semana; 2) deixe o celular longe da cama e evite telas 1 hora antes; 3) quarto escuro, silencioso e fresco; 4) evite cafeína no fim do dia; 5) pegue luz natural pela manhã.' + foco + ' Veja mais na página Dicas.';
   },
   site() {
-    return 'Para registrar, abra "Registrar sono" (ou o botão + no celular), escolha a data em que foi dormir — pode ser de dias anteriores — e os horários. Para editar ou excluir, use o histórico na mesma página ou toque no dia no Calendário. Backup e exclusão de dados ficam em Configurações. Seus dados ficam salvos apenas neste navegador. A página Ajuda tem o passo a passo completo.';
+    return 'O jeito mais rápido de registrar é me dizer: "dormi às 23h e acordei às 7h". Também dá para usar o cartão "Como foi a noite passada?" no Dashboard ou a página "Registrar sono" (botão + no celular), que aceita noites anteriores. Para editar ou excluir, use o histórico dessa página ou toque no dia no Calendário. Para guardar seus dados, peça "baixar cópia dos meus dados" ou vá em Configurações → Cópia de segurança.';
   },
 };
 
@@ -320,24 +325,32 @@ function perguntarQual(ids, ctx) {
   salvarHistorico();
 }
 function exemplos() {
-  return INTENCOES.slice(0, 7).map((i) => ({ rotulo: i.exemplo, tipo: 'sugestao', valor: i.exemplo }));
+  return [{ rotulo: 'Dormi às 23h e acordei às 7h', tipo: 'sugestao', valor: 'Dormi às 23h e acordei às 7h' }]
+    .concat(INTENCOES.slice(0, 6).map((i) => ({ rotulo: i.exemplo, tipo: 'sugestao', valor: i.exemplo })));
 }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Desculpe, não consegui entender sua pergunta. Posso ajudar com sua média de sono, metas, evolução, horários para dormir, cansaço, dificuldade para dormir e dicas. Experimente um destes exemplos:', exemplos());
+  adicionar('bot', 'Desculpe, não entendi. Posso responder sobre seu sono (média, metas, evolução, horários, cansaço, dicas) e também fazer coisas: registrar uma noite ("dormi às 23h e acordei às 7h"), mudar sua meta, baixar seus dados ou abrir páginas. Experimente:', exemplos());
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);
   if (m) m.usado = true;
 }
 
-/** Trata Sim/Não (botão ou digitado). Retorna true se a mensagem foi uma resposta à confirmação. */
-export function tratarRespostaConfirmacao(n, viaBotao) {
+/** Trata Sim/Não (botão ou digitado). Resolve true se a mensagem foi uma resposta à confirmação. */
+export async function tratarRespostaConfirmacao(n, viaBotao) {
   const p = estado.pendente;
   if (!p) return false;
-  const ehSim = SIM.includes(n), ehNao = NAO.includes(n);
+  const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir)$/.test(n);
+  const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter)$/.test(n);
   if (!viaBotao && !ehSim && !ehNao) return false;
   marcarUsado(p.msg);
+  if (p.tipo === 'acao') {
+    estado.pendente = null;
+    if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
+    else adicionar('bot', 'Tudo bem, não fiz nenhuma alteração.');
+    return true;
+  }
   if (ehSim && p.tipo === 'confirmar') {
     estado.pendente = null;
     adicionar('bot', gerarResposta(p.intencao, p.ctx));
@@ -376,20 +389,43 @@ export function aplicarLimites(texto) {
   return { ok: true, texto: t };
 }
 
+/* ---------- Comandos (ações) ---------- */
+function aplicarComando(cmd) {
+  const p = prepararComando(cmd);
+  if (!p) return false;
+  if (p.confirmar) {
+    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
+    estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
+    salvarHistorico();
+  } else {
+    adicionar('bot', p.texto, p.botoes);
+    if (p.navegar) irPara(p.navegar, p.ancora);
+  }
+  return true;
+}
+function irPara(destino, ancora) {
+  setTimeout(() => {
+    location.hash = destino;
+    if (ancora) setTimeout(() => document.getElementById(ancora)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
+  }, 450);
+}
+
 /* ---------- Processamento ---------- */
-function processar(texto) {
+async function processar(texto) {
   const id = identificarIntencao(texto);
   const n = id.normalizado;
-  if (tratarRespostaConfirmacao(n, false)) return;
+  if (await tratarRespostaConfirmacao(n, false)) return;
   if (estado.pendente) marcarUsado(estado.pendente.msg);
   estado.pendente = null;
+  const cmd = detectarComando(n, texto);
+  if (cmd && aplicarComando(cmd)) return;
   const r = id.ranking;
   if (!r.length) {
-    if (id.ehAgradecimento) return void adicionar('bot', 'Por nada! Se precisar, é só perguntar. Bons sonhos! 🌙');
+    if (id.ehAgradecimento) return void adicionar('bot', 'Por nada! Se precisar, é só perguntar. Bons sonhos!');
     if (id.ehSaudacao) {
       const hh = new Date().getHours();
       const s = hh < 12 ? 'Bom dia' : hh < 18 ? 'Boa tarde' : 'Boa noite';
-      return void adicionar('bot', `${s}! Sou o Assistente do Sono. Posso consultar seus registros, calcular horários e dar dicas. Como posso ajudar?`, exemplos().slice(0, 4));
+      return void adicionar('bot', `${s}! Sou o Assistente do Sono. Posso consultar seus registros, calcular horários, dar dicas e até registrar sua noite por você. Como posso ajudar?`, exemplos().slice(0, 4));
     }
     return naoEntendi();
   }
@@ -400,8 +436,8 @@ function processar(texto) {
 
 function comDigitando(fn) {
   estado.respondendo = true; avisar('digitando');
-  setTimeout(() => {
-    try { fn(); }
+  setTimeout(async () => {
+    try { await fn(); }
     catch (e) { console.error(e); estado.pendente = null; adicionar('bot', 'Ops, algo deu errado ao processar sua mensagem. Pode tentar de novo?'); }
     finally { estado.respondendo = false; avisar('pronto'); }
   }, LIMITES.ATRASO_DIGITANDO_MS);
@@ -423,18 +459,25 @@ export function clicarBotao(msgId, indice) {
   const b = m.botoes[indice];
   m.usado = true;
   adicionar('user', b.rotulo);
-  comDigitando(() => {
-    if (b.tipo === 'sim') tratarRespostaConfirmacao('sim', true);
-    else if (b.tipo === 'nao') tratarRespostaConfirmacao('nao', true);
-    else if (b.tipo === 'intencao') {
+  comDigitando(async () => {
+    if (b.tipo === 'sim') await tratarRespostaConfirmacao('sim', true);
+    else if (b.tipo === 'nao') await tratarRespostaConfirmacao('nao', true);
+    else if (b.tipo === 'exec' && b.valor) {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      const r = await executarAcao(b.valor.acao, b.valor.dados);
+      adicionar('bot', r.texto, r.botoes);
+    } else if (b.tipo === 'ir') {
+      adicionar('bot', 'Abrindo…');
+      irPara(String(b.valor || 'dashboard'));
+    } else if (b.tipo === 'intencao') {
       const ctx = estado.pendente ? estado.pendente.ctx : {};
       estado.pendente = null;
       adicionar('bot', gerarResposta(b.valor, ctx || {}));
     } else if (b.tipo === 'sugestao') {
       estado.pendente = null;
-      processar(b.valor);
+      await processar(b.valor);
     }
   });
 }
 
-export const SUGESTOES = ['Quantas horas dormi esta semana?', 'Estou dormindo bem?', 'Como está minha evolução?', 'Se eu dormir agora e precisar acordar em 6 horas?', 'Qual o total do mês?', 'Por que estou acordando cansado?', 'Como posso dormir melhor?'];
+export const SUGESTOES = ['Dormi às 23h e acordei às 7h', 'O que você sabe fazer?', 'Quantas horas dormi esta semana?', 'Estou dormindo bem?', 'Como está minha evolução?', 'Se eu dormir agora e precisar acordar em 6 horas?', 'Qual o total do mês?', 'Por que estou acordando cansado?', 'Como posso dormir melhor?'];
