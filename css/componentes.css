@@ -357,3 +357,18 @@ html.chat-cheio { overflow: hidden; }
   .mascote-btn { right: 24px; bottom: 24px; }
   .mascote-painel { left: auto; right: 24px; bottom: 24px; width: 360px; height: 480px; }
 }
+
+/* Boas-vindas simplificada */
+.bv-etapa { margin: 0 0 6px; font-size: .82rem; font-weight: 600; color: var(--roxo-2); }
+.bv-acoes { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 22px; }
+.bv-grande { width: 100%; min-height: 54px; font-size: 1.05rem; justify-content: center; }
+.bv-grande .ico { width: 20px; height: 20px; }
+.bv-link { align-self: center; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 10px 12px; font-size: .92rem; color: var(--texto-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bv-link .ico { width: 16px; height: 16px; }
+.bv-link:hover { color: var(--texto); }
+.bv-pergunta { display: block; margin: 18px 0 2px; font-weight: 650; font-size: 1rem; color: var(--texto); }
+.bv-ajuda { margin: 0 0 8px; font-size: .85rem; color: var(--texto-2); }
+.bv .bv-metas { margin-top: 4px; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.bv .bv-metas button { font-size: 1rem; }
+.bv-hora { width: 100%; }
+.bv-lista .ico { color: var(--verde); }

@@ -3,7 +3,7 @@
    Camada isolada: no futuro pode ser trocada por um banco de dados
    mantendo as mesmas funções públicas.
    ========================================================== */
-import { lerData, lerHora, dataValida, horaValida, duracaoMin } from './datas.js';
+import { lerData, lerHora, dataValida, horaValida, duracaoMin, INAUGURACAO, INAUGURACAO_BR } from './datas.js';
 
 export const PREFIXO = 'sonoemdia:';
 export const VERSAO_DADOS = 2;
@@ -66,6 +66,7 @@ export function validarRegistro(r) {
   const erros = [];
   if (!r || typeof r !== 'object') return { ok: false, erros: ['Registro inválido.'] };
   if (!dataValida(r.dataDormir)) erros.push('Data em que foi dormir inválida.');
+  else if (r.dataDormir < INAUGURACAO) erros.push(`O Sono em Dia começou em ${INAUGURACAO_BR}. Registre noites a partir dessa data.`);
   if (!horaValida(r.horaDormir)) erros.push('Horário em que foi dormir inválido.');
   if (!dataValida(r.dataAcordar)) erros.push('Data em que acordou inválida.');
   if (!horaValida(r.horaAcordar)) erros.push('Horário em que acordou inválido.');

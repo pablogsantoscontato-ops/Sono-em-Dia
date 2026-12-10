@@ -27,6 +27,13 @@ export function diasNoAno(ano) { return ehBissexto(ano) ? 366 : 365; }
 
 const pad = (n) => String(n).padStart(2, '0');
 
+/** Data de inauguração do site (primeiro commit do repositório, 10/12/2026).
+    Nenhuma data do site — registros, calendário, filtros, listas — começa antes dela. */
+export const INAUGURACAO = '2026-12-10';
+export const INAUGURACAO_BR = '10/12/2026';
+/** Garante que a data não fique antes da inauguração. */
+export const naoAntesDaInauguracao = (iso) => (iso && iso < INAUGURACAO ? INAUGURACAO : iso);
+
 /** Converte 'AAAA-MM-DD' em {a, m, d} validando datas impossíveis. */
 export function lerData(iso) {
   if (typeof iso !== 'string') return null;

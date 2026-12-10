@@ -16,21 +16,24 @@ const MESES = D.NOMES_MESES.map((n) => n[0].toUpperCase() + n.slice(1));
 export function montar(el, params) {
   const hoje = D.lerData(D.hojeISO());
   const lista = registros();
-  const anoMin = Math.min(hoje.a - 10, lista.length ? D.lerData(lista[0].dataDormir).a : hoje.a);
+  const ini = D.lerData(D.INAUGURACAO); // o calendário começa na inauguração do site
+  const anoMin = ini.a;
+  void lista;
   const anoMax = hoje.a + 1;
   visao = 'mes';
   if (params.mes && /^\d{4}-\d{2}$/.test(params.mes)) { const [a, m] = params.mes.split('-').map(Number); if (m >= 1 && m <= 12) atual = { a, m }; }
   if (params.ano && /^\d{4}$/.test(params.ano)) { atual = { a: +params.ano, m: atual?.m || 1 }; visao = 'ano'; }
   if (params.data && D.dataValida(params.data)) { const x = D.lerData(params.data); atual = { a: x.a, m: x.m }; }
   if (!atual) atual = { a: hoje.a, m: hoje.m };
-  selecionado = params.data && D.dataValida(params.data) ? params.data : null;
+  if (atual.a < ini.a || (atual.a === ini.a && atual.m < ini.m)) atual = { a: ini.a, m: ini.m };
+  selecionado = params.data && D.dataValida(params.data) && params.data >= D.INAUGURACAO ? params.data : null;
 
   const anos = []; for (let a = anoMax; a >= anoMin; a--) anos.push(a);
 
   el.innerHTML = `
   <div class="cab-pagina entra">
     <div><div class="cab-titulo"><h1>Calendário</h1>${botaoAjuda('calendario')}</div>
-    <p class="sub">Cada quadrado é uma noite, colorida conforme sua meta. Escolha o mês e o ano para ver qualquer período — até anos atrás — ou veja o ano inteiro de uma vez.</p></div>
+    <p class="sub">Cada quadrado é uma noite, colorida conforme sua meta. Escolha o mês e o ano para ver qualquer período desde a inauguração do site (${D.INAUGURACAO_BR}), ou veja o ano inteiro de uma vez.</p></div>
   </div>
   <div class="card entra cal-barra">
     <div class="segmentos" role="tablist" aria-label="Tipo de visualização">
@@ -39,7 +42,7 @@ export function montar(el, params) {
     <div class="cal-saltos">
       <label class="campo campo-inline" id="wrap-mes"><span class="rotulo">Mês</span><select id="sel-mes">${MESES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></label>
       <label class="campo campo-inline"><span class="rotulo">Ano</span><select id="sel-ano">${anos.map((a) => `<option value="${a}">${a}</option>`).join('')}</select></label>
-      <label class="campo campo-inline"><span class="rotulo">Ir para a data</span><input type="date" id="sel-data" max="${D.somarDias(D.hojeISO(), 366)}"></label>
+      <label class="campo campo-inline"><span class="rotulo">Ir para a data</span><input type="date" id="sel-data" min="${D.INAUGURACAO}" max="${D.somarDias(D.hojeISO(), 366)}"></label>
       <button type="button" class="btn btn-sec btn-peq" id="cal-hoje">Hoje</button>
     </div>
     <div class="cal-atalhos" aria-label="Atalhos">
@@ -76,12 +79,13 @@ export function montar(el, params) {
   $('#cal-hoje', el).onclick = () => { atual = { a: hoje.a, m: hoje.m }; visao = 'mes'; selecionado = D.hojeISO(); render(); };
   selMes.onchange = () => { atual = { ...atual, m: +selMes.value }; selecionado = null; render(); };
   selAno.onchange = () => { atual = { ...atual, a: +selAno.value }; selecionado = null; render(); };
-  selData.onchange = () => { if (!D.dataValida(selData.value)) return; const x = D.lerData(selData.value); atual = { a: x.a, m: x.m }; visao = 'mes'; selecionado = selData.value; render(); };
+  selData.onchange = () => { if (!D.dataValida(selData.value)) return; if (selData.value < D.INAUGURACAO) selData.value = D.INAUGURACAO; const x = D.lerData(selData.value); atual = { a: x.a, m: x.m }; visao = 'mes'; selecionado = selData.value; render(); };
   $$('[data-visao]', el).forEach((b) => (b.onclick = () => { visao = b.dataset.visao; render(); }));
   $$('[data-voltar]', el).forEach((b) => (b.onclick = () => {
     const iso = D.somarMeses(D.paraISO(hoje.a, hoje.m, 1), -Number(b.dataset.voltar));
     const x = D.lerData(iso); atual = { a: x.a, m: x.m }; visao = 'mes'; selecionado = null; render();
   }));
+  const antesIni = (a, m) => a < ini.a || (a === ini.a && m < ini.m);
 
   // Gesto de deslizar (celular)
   let x0 = null, y0 = null;
@@ -105,6 +109,7 @@ export function montar(el, params) {
     if (passos[e.key] === undefined) return;
     e.preventDefault();
     const novo = D.somarDias(b.dataset.dia, passos[e.key]);
+    if (novo < D.INAUGURACAO) return;
     const x = D.lerData(novo);
     selecionado = novo;
     if (x.m !== atual.m || x.a !== atual.a) { atual = { a: x.a, m: x.m }; render(); } else { marcarSel(); detalhe(); }
@@ -112,8 +117,8 @@ export function montar(el, params) {
   });
 
   function mudar(n) {
-    if (visao === 'ano') atual = { ...atual, a: atual.a + n };
-    else { let m = atual.m + n, a = atual.a; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } atual = { a, m }; }
+    if (visao === 'ano') { if (atual.a + n < ini.a) return; atual = { ...atual, a: atual.a + n }; }
+    else { let m = atual.m + n, a = atual.a; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } if (antesIni(a, m)) return; atual = { a, m }; }
     selecionado = null;
     corpo.classList.remove('desliza-esq', 'desliza-dir'); void corpo.offsetWidth;
     corpo.classList.add(n > 0 ? 'desliza-esq' : 'desliza-dir');
@@ -122,7 +127,12 @@ export function montar(el, params) {
 
   function sincronizarControles() {
     if (![...selAno.options].some((o) => +o.value === atual.a)) selAno.insertAdjacentHTML('beforeend', `<option value="${atual.a}">${atual.a}</option>`);
+    if (visao === 'mes' && antesIni(atual.a, atual.m)) atual = { a: ini.a, m: ini.m };
+    [...selMes.options].forEach((o) => { o.disabled = antesIni(atual.a, +o.value); });
     selMes.value = atual.m; selAno.value = atual.a;
+    $('#cal-ant', el).disabled = visao === 'ano' ? atual.a <= ini.a : antesIni(atual.m === 1 ? atual.a - 1 : atual.a, atual.m === 1 ? 12 : atual.m - 1);
+    $$('[data-voltar]', el).forEach((b) => { const x = D.lerData(D.somarMeses(D.paraISO(hoje.a, hoje.m, 1), -Number(b.dataset.voltar))); b.hidden = antesIni(x.a, x.m); });
+    $('.cal-atalhos', el).hidden = $$('[data-voltar]', el).every((b) => b.hidden);
     $('#wrap-mes', el).hidden = visao === 'ano';
     $$('[data-visao]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.visao === visao));
     $('#cal-ant', el).setAttribute('aria-label', visao === 'ano' ? 'Ano anterior' : 'Mês anterior');
@@ -157,6 +167,7 @@ export function montar(el, params) {
       const iso = D.paraISO(a, m, d);
       const { r, ef, cl } = infoNoite(iso, mapa, meta);
       const dica = r ? `${D.fmtData(iso)}: ${D.fmtDur(ef)} · ${C.ROTULO_CLASSE[cl]}` : `${D.fmtData(iso)}: sem registro`;
+      if (iso < D.INAUGURACAO) { html += `<span class="cal-dia cal-antes" aria-hidden="true" title="Antes da inauguração do site"><span class="cal-num">${d}</span></span>`; continue; }
       html += `<button type="button" class="cal-dia cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" data-dia="${iso}" role="gridcell" aria-label="${esc(dica)}" title="${esc(dica)}" tabindex="${iso === (selecionado || hojeIso) ? 0 : -1}">
         <span class="cal-num">${d}</span>${r ? `<span class="cal-h">${D.fmtDur(ef, true)}</span>` : ''}</button>`;
     }
@@ -182,8 +193,10 @@ export function montar(el, params) {
         const iso = D.paraISO(a, m, d);
         const { r, ef, cl } = infoNoite(iso, mapa, meta);
         if (r) n++;
+        if (iso < D.INAUGURACAO) { cel += '<i class="ca-d ca-antes"></i>'; continue; }
         cel += `<i class="ca-d cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" title="${D.fmtData(iso)}${r ? ': ' + D.fmtDur(ef) : ''}"></i>`;
       }
+      if (antesIni(a, m)) { html += `<div class="ca-mes ca-mes-antes" aria-hidden="true"><span class="ca-nome">${MESES[m - 1]}<small>antes do site</small></span><span class="ca-grade">${cel}</span></div>`; continue; }
       html += `<button type="button" class="ca-mes" data-abrir-mes="${a}-${m}" aria-label="Abrir ${MESES[m - 1]} de ${a}: ${n} noites registradas">
         <span class="ca-nome">${MESES[m - 1]}<small>${n ? n + (n === 1 ? ' noite' : ' noites') : '—'}</small></span><span class="ca-grade">${cel}</span></button>`;
     }

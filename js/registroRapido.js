@@ -21,6 +21,7 @@ export function montarNoite(horaDormir, horaAcordar, { sensacao = null, base = D
 
 /** Já existe registro para a noite passada? */
 export function noitePassadaRegistrada(base = D.hojeISO()) {
+  if (D.somarDias(base, -1) < D.INAUGURACAO) return true; // não há "noite passada" antes da inauguração
   return !!(registroPorData(D.somarDias(base, -1)) || (registroPorData(base) && D.lerHora(registroPorData(base).horaDormir) < 12 * 60));
 }
 

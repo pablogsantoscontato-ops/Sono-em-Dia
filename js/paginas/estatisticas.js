@@ -14,6 +14,10 @@ let filtro = '30';
 let pers = null;
 
 function intervalo() {
+  const r0 = intervaloBruto();
+  return { ini: D.naoAntesDaInauguracao(r0.ini), fim: r0.fim < D.INAUGURACAO ? D.INAUGURACAO : r0.fim };
+}
+function intervaloBruto() {
   const hoje = D.hojeISO();
   if (filtro === '6m') return { ini: D.somarDias(D.somarMeses(hoje, -6), 1), fim: hoje };
   if (filtro === 'tudo') {
@@ -35,8 +39,8 @@ export function montar(el) {
   <div class="filtros-est entra">
     <div class="segmentos" role="tablist" aria-label="Período">${FILTROS.map((f) => `<button role="tab" data-f="${f.id}" aria-selected="${f.id === filtro}">${f.rot}</button>`).join('')}</div>
     <div class="pers" id="pers" ${filtro === 'pers' ? '' : 'hidden'}>
-      <div class="campo"><label for="p-ini">De</label><input type="date" id="p-ini"></div>
-      <div class="campo"><label for="p-fim">Até</label><input type="date" id="p-fim"></div>
+      <div class="campo"><label for="p-ini">De</label><input type="date" id="p-ini" min="${D.INAUGURACAO}"></div>
+      <div class="campo"><label for="p-fim">Até</label><input type="date" id="p-fim" min="${D.INAUGURACAO}"></div>
       <button class="btn btn-sec" id="p-ok">Aplicar</button>
     </div>
     <p class="mini" id="periodo-txt"></p>
@@ -152,7 +156,7 @@ export function montar(el) {
     const antIni = D.somarDias(ini, -dias), antFim = D.somarDias(ini, -1);
     const rAnt = C.resumo(C.noPeriodo(antIni, antFim));
     const ev = r.media !== null && rAnt.media !== null ? r.media - rAnt.media : null;
-    $('#periodo-txt', el).textContent = `${D.fmtData(ini)} a ${D.fmtData(fim)} · ${dias} dias · ${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`;
+    $('#periodo-txt', el).textContent = `${D.fmtData(ini)} a ${D.fmtData(fim)} · ${dias} ${dias === 1 ? "dia" : "dias"} · ${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`;
     const ag = C.agrupar(ini, fim);
     $('#modo-txt', el).textContent = ag.modo === 'dia' ? 'Um ponto por dia' : ag.modo === 'semana' ? 'Média por semana' : 'Média por mês';
     const tile = (ic, t, v, d) => `<div class="tile entra"><div class="tile-cab"><span class="tile-ic">${icone(ic)}</span>${t}</div><div class="tile-valor">${v}</div><div class="tile-desc">${d}</div></div>`;

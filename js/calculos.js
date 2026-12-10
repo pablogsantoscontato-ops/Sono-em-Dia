@@ -44,7 +44,7 @@ export const ROTULO_CLASSE = { 'muito-abaixo': 'Muito abaixo da meta', abaixo: '
 export function noPeriodo(ini, fim) {
   return registros().filter((r) => r.dataDormir >= ini && r.dataDormir <= fim);
 }
-export function intervaloUltimos(dias, base = D.hojeISO()) { return { ini: D.somarDias(base, -(dias - 1)), fim: base }; }
+export function intervaloUltimos(dias, base = D.hojeISO()) { return { ini: D.naoAntesDaInauguracao(D.somarDias(base, -(dias - 1))), fim: base < D.INAUGURACAO ? D.INAUGURACAO : base }; }
 
 /** Resumo de uma lista de registros. Sem registros → valores nulos (nada inventado). */
 export function resumo(lista, meta = metaMin()) {

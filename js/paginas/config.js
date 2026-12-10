@@ -7,8 +7,10 @@ import { formMetasHTML, ligarFormMetas } from './metas.js';
 import * as B from '../backup.js';
 
 /** Gera noites fictícias claramente marcadas como demonstração. */
+export function diasDisponiveisDemo() { return Math.max(0, D.diferencaDias(D.INAUGURACAO, D.hojeISO())); }
 export function gerarDemo(qtd) {
   const hoje = D.hojeISO();
+  qtd = Math.min(qtd, diasDisponiveisDemo());
   const lista = [];
   let semente = 42;
   const rnd = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
@@ -67,7 +69,8 @@ export function montar(el) {
         <a class="btn btn-sec" href="#registrar">${icone('editar')} Gerenciar registros (editar e excluir)</a>
         ${A.temDemonstracao()
           ? `<button class="btn btn-sec" id="demo-rem">${icone('lixo')} Remover dados de demonstração</button>`
-          : `<div class="linha-btn"><button class="btn btn-sec" id="demo-60">${icone('brilho')} Carregar demonstração (60 noites)</button><button class="btn btn-fantasma" id="demo-3a">3 anos (teste de desempenho)</button></div>`}
+          : diasDisponiveisDemo() ? `<div class="linha-btn"><button class="btn btn-sec" id="demo-60">${icone('brilho')} Carregar demonstração (${Math.min(60, diasDisponiveisDemo())} ${Math.min(60, diasDisponiveisDemo()) === 1 ? 'noite' : 'noites'})</button></div>`
+          : `<p class="mini">A demonstração usa noites desde a inauguração do site (${D.INAUGURACAO_BR}) e fica disponível a partir de amanhã.</p>`}
       </div>
     </section>
 
@@ -118,11 +121,7 @@ export function montar(el) {
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
   $('#c-mascote', el).addEventListener('change', (e) => { A.salvarPrefs({ mascote: e.target.checked }); aviso(e.target.checked ? 'Assistente flutuante ativado.' : 'Assistente flutuante oculto.'); });
 
-  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); aviso(`${n} noites de demonstração carregadas.`); render(); });
-  $('#demo-3a', el)?.addEventListener('click', async () => {
-    if (!(await confirmar({ titulo: 'Carregar 3 anos de demonstração?', texto: 'Serão criadas cerca de 1.095 noites fictícias, marcadas como demonstração, para testar o desempenho. Você pode removê-las depois.', ok: 'Carregar' }))) return;
-    const n = A.adicionarVarios(gerarDemo(1095)); aviso(`${n} noites de demonstração carregadas.`); render();
-  });
+  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); aviso(`${n} ${n === 1 ? 'noite' : 'noites'} de demonstração ${n === 1 ? 'carregada' : 'carregadas'}.`); render(); });
   $('#demo-rem', el)?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: 'Remover demonstração?', texto: 'Apenas os registros marcados como demonstração serão apagados.', ok: 'Remover', perigo: true }))) return;
     const n = A.removerDemonstracao(); aviso(`${n} registros de demonstração removidos.`); render();

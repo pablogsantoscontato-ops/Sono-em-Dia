@@ -43,7 +43,7 @@ export function montar(el) {
   const hoje = D.hojeISO();
 
   // Série dos últimos 7 dias (para sparklines)
-  const dias7 = Array.from({ length: 7 }, (_, i) => D.somarDias(hoje, i - 6));
+  const dias7 = Array.from({ length: 7 }, (_, i) => D.somarDias(hoje, i - 6)).filter((d) => d >= D.INAUGURACAO);
   const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
   const serie7 = dias7.map((d) => (mapa.has(d) ? C.efetivo(mapa.get(d)) : null));
   const serie14 = Array.from({ length: 14 }, (_, i) => { const d = D.somarDias(hoje, i - 13); return mapa.has(d) ? C.efetivo(mapa.get(d)) : null; });

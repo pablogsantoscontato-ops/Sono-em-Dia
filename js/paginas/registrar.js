@@ -23,12 +23,12 @@ export function montar(el, params) {
       <div class="card-cab"><h2 id="form-tit">${icone('registrar')} Nova noite</h2><button type="button" class="btn btn-fantasma btn-peq" id="cancelar-ed" hidden>Cancelar edição</button></div>
       <fieldset class="bloco"><legend>Quando foi dormir</legend>
         <div class="linha-campos">
-          <div class="campo"><label for="f-dd">Data em que foi dormir</label><input type="date" id="f-dd" required max="${D.somarDias(ag.data, 1)}"><span class="dica">O dia em que você deitou. Dormiu depois da meia-noite? Use o dia novo (ex.: deitou 00:30 de sexta → sexta).</span></div>
+          <div class="campo"><label for="f-dd">Data em que foi dormir</label><input type="date" id="f-dd" required min="${D.INAUGURACAO}" max="${D.somarDias(ag.data, 1)}"><span class="dica">O dia em que você deitou. Dormiu depois da meia-noite? Use o dia novo (ex.: deitou 00:30 de sexta → sexta).</span></div>
           <div class="campo"><label for="f-hd">Horário em que foi dormir</label><input type="time" id="f-hd" required><span class="dica">A hora em que deitou para dormir (não precisa ser exata).</span></div>
         </div></fieldset>
       <fieldset class="bloco"><legend>Quando acordou</legend>
         <div class="linha-campos">
-          <div class="campo"><label for="f-da">Data em que acordou</label><input type="date" id="f-da" required><span class="dica" id="dica-da">Preenchida sozinha: se acordou depois da meia-noite, vira o dia seguinte. Só mude se dormiu mais de um dia.</span></div>
+          <div class="campo"><label for="f-da">Data em que acordou</label><input type="date" id="f-da" required min="${D.INAUGURACAO}"><span class="dica" id="dica-da">Preenchida sozinha: se acordou depois da meia-noite, vira o dia seguinte. Só mude se dormiu mais de um dia.</span></div>
           <div class="campo"><label for="f-ha">Horário em que acordou</label><input type="time" id="f-ha" required><span class="dica">A hora em que acordou de vez, ex.: quando o despertador tocou.</span></div>
         </div></fieldset>
       <fieldset class="bloco"><legend>Durante a noite <span class="muted">(opcional)</span></legend><p class="bloco-expl">Não lembra? Pode deixar em branco — o sono será calculado só pelos horários.</p>
@@ -53,7 +53,7 @@ export function montar(el, params) {
     <section class="card entra" id="historico">
       <div class="card-cab"><h2>${icone('livro')} Histórico</h2><span class="pilula" id="hist-qtd"></span></div>
       <div class="hist-filtros">
-        <div class="campo"><label for="h-data">Pesquisar por data</label><input type="date" id="h-data"></div>
+        <div class="campo"><label for="h-data">Pesquisar por data</label><input type="date" id="h-data" min="${D.INAUGURACAO}"></div>
         <div class="campo"><label for="h-txt">Texto ou dd/mm</label><input type="search" id="h-txt" placeholder="ex.: 07/12 ou café"></div>
         <div class="campo"><label for="h-ord">Ordem</label><select id="h-ord"><option value="recentes">Mais recentes primeiro</option><option value="antigos">Mais antigos primeiro</option></select></div>
       </div>
@@ -64,7 +64,7 @@ export function montar(el, params) {
   const f = (id) => $('#' + id, el);
   const preencherNovo = (data) => {
     estado.editando = null; estado.acordarManual = false;
-    const dd = data && D.dataValida(data) ? data : (ag.h < 14 ? D.somarDias(ag.data, -1) : ag.data);
+    const dd = D.naoAntesDaInauguracao(data && D.dataValida(data) ? data : (ag.h < 14 ? D.somarDias(ag.data, -1) : ag.data));
     f('f-dd').value = dd; f('f-hd').value = m.horaDormir; f('f-ha').value = m.horaAcordar;
     f('f-lat').value = ''; f('f-desp').value = ''; f('f-acord').value = ''; f('f-obs').value = '';
     $$('input[name="sens"]', el).forEach((r) => (r.checked = false));

@@ -15,10 +15,10 @@ export const AJUDA = [
   /* ---------- Primeiros passos ---------- */
   { id: 'comecar', cat: 'comecar', t: 'Por onde começar', intro: 'Em três passos o site já começa a mostrar seus números.',
     passos: [
-      'Defina sua meta: quantas horas quer dormir e a que horas costuma acordar. A tela de boas-vindas já pergunta isso (dá para rever em Configurações → Apresentação).',
+      'Na tela de boas-vindas, toque em "Começar", escolha quantas horas quer dormir e a hora em que costuma acordar, e toque em "Pronto, começar a usar". São só 2 passos (dá para rever em Configurações → Apresentação).',
       'Todo dia de manhã, anote a noite anterior. O jeito mais rápido é o cartão "Como foi a noite passada?" no Dashboard: só dois horários e um toque.',
       'Depois de alguns dias, veja o Dashboard, os Gráficos e o Calendário para acompanhar sua evolução.',
-      'Quer só conhecer? Em Configurações dá para carregar 60 noites de demonstração e removê-las depois.',
+      'O site foi inaugurado em 10/12/2026: dá para registrar noites a partir dessa data.',
     ],
     link: ['#dashboard', 'Ir para o Dashboard'] },
   { id: 'rapido', cat: 'comecar', t: 'Registro rápido da noite passada', intro: 'O cartão no topo do Dashboard aparece quando a noite passada ainda não foi anotada.',
@@ -163,7 +163,7 @@ export const AJUDA = [
   { id: 'apagar', cat: 'dados', t: 'Como apagar os dados', intro: 'Você pode remover tudo a qualquer momento.',
     passos: ['Em Configurações, toque em "Apagar todos os dados".', 'Confirme: noites, metas, preferências, dicas e conversa são removidas deste navegador.', 'Dica: baixe uma cópia antes, se quiser guardar.'] },
   { id: 'demo', cat: 'dados', t: 'Dados de demonstração', intro: 'Para conhecer o site, carregue noites fictícias.',
-    passos: ['Em Configurações, toque em "Carregar demonstração (60 noites)".', 'Esses registros ficam marcados como demonstração e aparece um aviso no Dashboard.', 'Toque em "Remover dados de demonstração" para apagá-los sem mexer nos seus registros reais.'] },
+    passos: ['Em Configurações, toque em "Carregar demonstração". As noites fictícias vão da inauguração do site (10/12/2026) até ontem, no máximo 60.', 'Esses registros ficam marcados como demonstração e aparece um aviso no Dashboard.', 'Toque em "Remover dados de demonstração" para apagá-los sem mexer nos seus registros reais.'] },
 
   /* ---------- Problemas ---------- */
   { id: 'sumiram', cat: 'problemas', t: 'Meus dados sumiram', intro: 'Os dados ficam salvos apenas neste navegador e dispositivo.',
@@ -173,7 +173,7 @@ export const AJUDA = [
   { id: 'importar-erro', cat: 'problemas', t: 'O arquivo não foi aceito na restauração', intro: 'O site só aceita arquivos que ele mesmo criou.',
     passos: ['Use o .json de "Baixar cópia dos meus dados" ou o .csv de "Baixar planilha".', 'Se editou a planilha, mantenha as colunas e o formato de data dd/mm/aaaa.', 'Arquivo "corrompido ou incompleto": baixe a cópia de novo no aparelho de origem.', 'Limite de tamanho: 5 MB (dá para mais de 10 anos de noites).'] },
   { id: 'data-invalida', cat: 'problemas', t: 'Aparece "data inválida"', intro: 'O site impede datas impossíveis.',
-    passos: ['29 de fevereiro só existe em anos bissextos (ex.: 2028); 29/02/2027 não existe.', 'Meses com 30 dias não têm dia 31 (ex.: 31/04).', 'O horário de acordar precisa ser depois do de dormir, com no máximo 24 horas de diferença.'] },
+    passos: ['Noites antes de 10/12/2026 (inauguração do site) não podem ser registradas.', '29 de fevereiro só existe em anos bissextos (ex.: 2028); 29/02/2027 não existe.', 'Meses com 30 dias não têm dia 31 (ex.: 31/04).', 'O horário de acordar precisa ser depois do de dormir, com no máximo 24 horas de diferença.'] },
   { id: 'atalhos', cat: 'problemas', t: 'Atalhos de teclado (computador)', intro: 'Navegue mais rápido pelo teclado.',
     passos: ['N: novo registro.', '/: pesquisa nas páginas Perguntas, Dicas e Ajuda.', 'Enter: envia a mensagem no chat (Shift+Enter quebra a linha).', 'Esc: fecha o mascote e diálogos.', 'Setas: andam entre os dias no Calendário.'] },
 ];

@@ -195,6 +195,10 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 .ca-d.cal-verde { background: var(--verde); } .ca-d.cal-amarelo { background: var(--amarelo); } .ca-d.cal-vermelho { background: var(--vermelho); }
 .ca-d.hoje { outline: 1.5px solid var(--roxo-2); outline-offset: 0; }
 .ca-d.futuro { opacity: .35; }
+.cal-dia.cal-antes { opacity: .3; cursor: default; background: transparent; border-style: dashed; }
+.ca-d.ca-antes { background: transparent; outline: 1px dashed var(--borda); outline-offset: -1px; }
+.ca-mes-antes { opacity: .45; cursor: default; }
+.ca-mes-antes:hover { border-color: var(--borda); box-shadow: none; }
 .cal-ano-dica { text-align: center; margin: 12px 0 0; }
 @media (max-width: 640px) { .cal-saltos { width: 100%; } .cal-saltos .campo-inline { flex: 1 1 40%; } .campo-inline select { min-width: 0; width: 100%; } }
 .cal-topo { display: flex; align-items: center; gap: 8px; margin-bottom: var(--e4); }
