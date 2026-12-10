@@ -1,0 +1,263 @@
+/* ==========================================================
+   Cálculos e indicadores de sono (com cache por revisão dos dados).
+   ========================================================== */
+import * as D from './datas.js';
+import { registros, metas, getRevisao } from './armazenamento.js';
+
+/* ---------- Cache: recalcula só quando os registros/metas mudam ---------- */
+const cache = new Map();
+let revCache = -1;
+export function memo(chave, fn) {
+  const rev = getRevisao();
+  if (rev !== revCache) { cache.clear(); revCache = rev; }
+  if (!cache.has(chave)) cache.set(chave, fn());
+  return cache.get(chave);
+}
+
+/* ---------- Por registro ---------- */
+export const naCama = (r) => D.duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar);
+/** Duração efetiva estimada = na cama − tempo para adormecer − tempo acordado (apenas o que foi informado). */
+export const efetivo = (r) => naCama(r) - (r.latencia || 0) - (r.tempoAcordado || 0);
+export const semDescontos = (r) => r.latencia === null && r.tempoAcordado === null;
+export const metaMin = () => Math.round(metas().metaHoras * 60);
+
+export const SENSACOES = [
+  { v: 1, rotulo: 'Muito cansado', curto: 'Exausto' },
+  { v: 2, rotulo: 'Cansado', curto: 'Cansado' },
+  { v: 3, rotulo: 'Normal', curto: 'Normal' },
+  { v: 4, rotulo: 'Disposto', curto: 'Disposto' },
+  { v: 5, rotulo: 'Muito disposto', curto: 'Ótimo' },
+];
+export const rotuloSensacao = (v) => (SENSACOES.find((s) => s.v === v) || {}).rotulo || 'Não informado';
+
+/** Classificação em relação à meta. */
+export function classificar(min, meta = metaMin()) {
+  if (min === null || min === undefined) return 'sem';
+  if (min < meta - 90) return 'muito-abaixo';
+  if (min < meta) return 'abaixo';
+  if (min <= meta + 60) return 'dentro';
+  return 'acima';
+}
+export const ROTULO_CLASSE = { 'muito-abaixo': 'Muito abaixo da meta', abaixo: 'Abaixo da meta', dentro: 'Dentro da meta', acima: 'Acima da meta', sem: 'Sem registro' };
+
+/* ---------- Períodos ---------- */
+export function noPeriodo(ini, fim) {
+  return registros().filter((r) => r.dataDormir >= ini && r.dataDormir <= fim);
+}
+export function intervaloUltimos(dias, base = D.hojeISO()) { return { ini: D.somarDias(base, -(dias - 1)), fim: base }; }
+
+/** Resumo de uma lista de registros. Sem registros → valores nulos (nada inventado). */
+export function resumo(lista, meta = metaMin()) {
+  const n = lista.length;
+  if (!n) return { n: 0, total: null, media: null, mediaCama: null, melhor: null, pior: null, atingidas: 0, pct: null, mediaSensacao: null };
+  let total = 0, cama = 0, melhor = lista[0], pior = lista[0], atingidas = 0, somaS = 0, nS = 0;
+  for (const r of lista) {
+    const e = efetivo(r); total += e; cama += naCama(r);
+    if (e > efetivo(melhor)) melhor = r;
+    if (e < efetivo(pior)) pior = r;
+    if (e >= meta) atingidas++;
+    if (r.sensacao) { somaS += r.sensacao; nS++; }
+  }
+  return {
+    n, total, media: total / n, mediaCama: cama / n, melhor, pior, atingidas,
+    pct: Math.round((atingidas / n) * 100), mediaSensacao: nS ? somaS / nS : null,
+  };
+}
+
+/** Normaliza horário de dormir para não "quebrar" na meia-noite (ex.: 00:30 vira 24:30). */
+export const normDormir = (hhmm) => { const m = D.lerHora(hhmm); return m < 12 * 60 ? m + 1440 : m; };
+
+function desvio(vals) {
+  const media = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return Math.sqrt(vals.reduce((a, v) => a + (v - media) ** 2, 0) / vals.length);
+}
+
+/** Regularidade 0–100 a partir do desvio-padrão dos horários de dormir e acordar. */
+export function regularidade(lista) {
+  if (lista.length < 3) return { score: null, desvioDormir: null, desvioAcordar: null, rotulo: 'Dados insuficientes' };
+  const dd = desvio(lista.map((r) => normDormir(r.horaDormir)));
+  const da = desvio(lista.map((r) => D.lerHora(r.horaAcordar)));
+  const med = (dd + da) / 2;
+  const score = Math.max(0, Math.min(100, Math.round(100 - (med / 90) * 100)));
+  const rotulo = score >= 80 ? 'Muito regular' : score >= 60 ? 'Regular' : score >= 40 ? 'Pouco regular' : 'Irregular';
+  return { score, desvioDormir: dd, desvioAcordar: da, rotulo };
+}
+
+export function mediaHorarios(lista) {
+  if (!lista.length) return null;
+  const d = lista.reduce((a, r) => a + normDormir(r.horaDormir), 0) / lista.length;
+  const a = lista.reduce((s, r) => s + D.lerHora(r.horaAcordar), 0) / lista.length;
+  return { dormir: D.paraHora(Math.round(d)), acordar: D.paraHora(Math.round(a)) };
+}
+
+/* ---------- Indicadores do dashboard ---------- */
+export function indicadores() {
+  return memo('indicadores', () => {
+    const hoje = D.hojeISO();
+    const meta = metaMin();
+    const s7 = intervaloUltimos(7);
+    const ant = { ini: D.somarDias(hoje, -13), fim: D.somarDias(hoje, -7) };
+    const lista7 = noPeriodo(s7.ini, s7.fim);
+    const listaAnt = noPeriodo(ant.ini, ant.fim);
+    const r7 = resumo(lista7, meta), rAnt = resumo(listaAnt, meta);
+    const todos = registros();
+    const ultimo = todos.length ? todos[todos.length - 1] : null;
+    const mes = totalMes(hoje);
+    const evolucao = r7.media !== null && rAnt.media !== null ? r7.media - rAnt.media : null;
+    const progresso = r7.n ? Math.min(100, Math.round(((r7.media) / meta) * 100)) : null;
+    return {
+      hoje, meta, ultimo, semana: r7, semanaAnterior: rAnt, lista7, evolucao, progresso,
+      regularidade: regularidade(noPeriodo(D.somarDias(hoje, -13), hoje)),
+      mes, sequencia: sequencia(meta),
+    };
+  });
+}
+
+/** Total do mês (usa o número real de dias do mês, inclusive fevereiro bissexto). */
+export function totalMes(isoQualquer) {
+  const x = D.lerData(isoQualquer);
+  const ini = D.paraISO(x.a, x.m, 1), fim = D.paraISO(x.a, x.m, D.diasNoMes(x.m, x.a));
+  const lista = noPeriodo(ini, fim);
+  const r = resumo(lista);
+  return { a: x.a, m: x.m, dias: D.diasNoMes(x.m, x.a), n: r.n, total: r.total, media: r.media, lista };
+}
+
+/** Sequência atual de noites consecutivas atingindo a meta (termina hoje ou ontem). */
+export function sequencia(meta = metaMin()) {
+  const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+  let dia = D.hojeISO();
+  if (!mapa.has(dia)) dia = D.somarDias(dia, -1);
+  let n = 0;
+  while (mapa.has(dia) && efetivo(mapa.get(dia)) >= meta) { n++; dia = D.somarDias(dia, -1); }
+  let melhor = 0, atual = 0, anterior = null;
+  for (const r of registros()) {
+    const ok = efetivo(r) >= meta;
+    if (ok && anterior && D.diferencaDias(anterior, r.dataDormir) === 1 && atual > 0) atual++;
+    else atual = ok ? 1 : 0;
+    if (!ok) atual = 0;
+    anterior = r.dataDormir;
+    melhor = Math.max(melhor, atual);
+  }
+  return { atual: n, melhor };
+}
+
+/* ---------- Agrupamento para gráficos (limita pontos) ---------- */
+/**
+ * Até 31 dias → um ponto por dia; até ~6 meses → por semana; acima → por mês.
+ * Usa datas reais do calendário (nada de "todo mês tem 30 dias").
+ */
+export function agrupar(ini, fim) {
+  return memo(`agrupar:${ini}:${fim}`, () => {
+    const dias = D.diferencaDias(ini, fim) + 1;
+    const modo = dias <= 31 ? 'dia' : dias <= 200 ? 'semana' : 'mes';
+    const lista = noPeriodo(ini, fim);
+    const mapa = new Map(lista.map((r) => [r.dataDormir, r]));
+    const baldes = [];
+    const fechar = (bIni, bFim, rotulo) => {
+      const itens = [];
+      for (let d = bIni; d <= bFim; d = D.somarDias(d, 1)) if (mapa.has(d)) itens.push(mapa.get(d));
+      const rs = resumo(itens);
+      const h = mediaHorarios(itens);
+      baldes.push({ ini: bIni, fim: bFim, rotulo, n: itens.length, media: rs.media, total: rs.total, itens, dormir: h && h.dormir, acordar: h && h.acordar, sensacao: rs.mediaSensacao });
+    };
+    if (modo === 'dia') {
+      for (let d = ini; d <= fim; d = D.somarDias(d, 1)) fechar(d, d, D.fmtDataCurta(d));
+    } else if (modo === 'semana') {
+      for (let d = ini; d <= fim; d = D.somarDias(d, 7)) {
+        const f = D.somarDias(d, 6) > fim ? fim : D.somarDias(d, 6);
+        fechar(d, f, D.fmtDataCurta(d));
+      }
+    } else {
+      let d = ini;
+      while (d <= fim) {
+        const f = D.fimMes(d) > fim ? fim : D.fimMes(d);
+        const x = D.lerData(d);
+        fechar(d, f, `${D.MESES_CURTOS[x.m - 1]}/${String(x.a).slice(2)}`);
+        d = D.somarDias(f, 1);
+      }
+    }
+    return { modo, baldes, lista };
+  });
+}
+
+/** Médias por semana (para o gráfico de evolução semanal). */
+export function semanas(ini, fim) {
+  return memo(`semanas:${ini}:${fim}`, () => {
+    const out = [];
+    const dias = D.diferencaDias(ini, fim) + 1;
+    const passo = dias > 400 ? 28 : 7; // períodos muito longos: blocos de 4 semanas
+    for (let d = ini; d <= fim; d = D.somarDias(d, passo)) {
+      const f = D.somarDias(d, passo - 1) > fim ? fim : D.somarDias(d, passo - 1);
+      const r = resumo(noPeriodo(d, f));
+      out.push({ ini: d, fim: f, rotulo: D.fmtDataCurta(d), media: r.media, n: r.n });
+    }
+    return out;
+  });
+}
+
+export function distribuicao(lista, meta = metaMin()) {
+  const c = { 'muito-abaixo': 0, abaixo: 0, dentro: 0, acima: 0 };
+  lista.forEach((r) => { c[classificar(efetivo(r), meta)]++; });
+  return c;
+}
+
+export function contagemSensacao(lista) {
+  const c = [0, 0, 0, 0, 0]; let semInfo = 0;
+  lista.forEach((r) => { if (r.sensacao) c[r.sensacao - 1]++; else semInfo++; });
+  return { c, semInfo };
+}
+
+/** Médias mensais dos últimos N meses (evolução histórica). */
+export function historicoMensal(meses = 12) {
+  return memo('hist:' + meses, () => {
+    const hoje = D.hojeISO();
+    const out = [];
+    for (let i = meses - 1; i >= 0; i--) {
+      const ini = D.inicioMes(D.somarMeses(D.inicioMes(hoje), -i));
+      const x = D.lerData(ini);
+      const t = totalMes(ini);
+      out.push({ rotulo: `${D.MESES_CURTOS[x.m - 1]}/${String(x.a).slice(2)}`, media: t.media, n: t.n });
+    }
+    return out;
+  });
+}
+
+/* ---------- Planejador e Calculadora de Intervalo ---------- */
+/**
+ * Calculadora de Intervalo de Sono.
+ * @param {object} p { data, hora, modo: 'duracao'|'horario', horas, minutos, horaAcordar, latencia }
+ */
+export function calcularIntervalo(p) {
+  const meta = metaMin();
+  const lat = p.latencia === '' || p.latencia === null || p.latencia === undefined ? metas().latencia : Number(p.latencia);
+  if (!D.dataValida(p.data) || !D.horaValida(p.hora)) return { ok: false, erro: 'Informe um horário de dormir válido.' };
+  if (!(lat >= 0 && lat <= 180)) return { ok: false, erro: 'O tempo para pegar no sono deve ficar entre 0 e 180 minutos.' };
+  let intervalo;
+  if (p.modo === 'horario') {
+    if (!D.horaValida(p.horaAcordar)) return { ok: false, erro: 'Informe um horário de acordar válido.' };
+    intervalo = D.lerHora(p.horaAcordar) - D.lerHora(p.hora);
+    if (intervalo <= 0) intervalo += 1440; // passa da meia-noite
+  } else {
+    const h = Number(p.horas || 0), m = Number(p.minutos || 0);
+    if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || m < 0 || m > 59) return { ok: false, erro: 'Use horas e minutos válidos (minutos de 0 a 59).' };
+    intervalo = Math.round(h * 60 + m);
+  }
+  if (intervalo <= 0) return { ok: false, erro: 'O tempo até acordar precisa ser maior que zero.' };
+  if (intervalo > 16 * 60) return { ok: false, erro: 'Use um intervalo de até 16 horas.' };
+  const acordar = D.somarMinutos(p.data, p.hora, intervalo);
+  const sono = Math.max(0, intervalo - lat);
+  const diff = sono - meta;
+  const pct = Math.round((sono / meta) * 100);
+  let dormirIdeal = null;
+  if (diff < 0) dormirIdeal = D.somarMinutos(acordar.data, acordar.hora, -(meta + lat));
+  return { ok: true, intervalo, latencia: lat, sono, meta, diff, pct, acordar, dormirIdeal, data: p.data, hora: p.hora };
+}
+
+/** Modo 1: quero acordar às X → horários sugeridos para deitar. */
+export function sugerirDormir(dataAcordar, horaAcordar, duracoes, lat) {
+  return duracoes.map((min) => ({ duracao: min, deitar: D.somarMinutos(dataAcordar, horaAcordar, -(min + lat)) }));
+}
+/** Modo 2: se eu dormir às X → horários para acordar. */
+export function sugerirAcordar(dataDormir, horaDormir, duracoes, lat) {
+  return duracoes.map((min) => ({ duracao: min, acordar: D.somarMinutos(dataDormir, horaDormir, min + lat) }));
+}

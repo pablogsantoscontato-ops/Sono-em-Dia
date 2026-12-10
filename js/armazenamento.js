@@ -1,0 +1,218 @@
+/* ==========================================================
+   Armazenamento local (localStorage com prefixo próprio).
+   Camada isolada: no futuro pode ser trocada por um banco de dados
+   mantendo as mesmas funções públicas.
+   ========================================================== */
+import { lerData, lerHora, dataValida, horaValida, duracaoMin } from './datas.js';
+
+export const PREFIXO = 'sonoemdia:';
+export const VERSAO_DADOS = 1;
+const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat' };
+
+export const METAS_PADRAO = { metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true };
+
+const ouvintes = new Set();
+let revisao = 0;
+let cacheRegistros = null;
+
+function ler(chave, padrao) {
+  try {
+    const v = localStorage.getItem(PREFIXO + chave);
+    return v ? JSON.parse(v) : padrao;
+  } catch { return padrao; }
+}
+function gravar(chave, valor) {
+  try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); return true; }
+  catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
+}
+export function lerBruto(chave) { try { return localStorage.getItem(PREFIXO + chave); } catch { return null; } }
+export function gravarBruto(chave, txt) { localStorage.setItem(PREFIXO + chave, txt); }
+export function removerBruto(chave) { try { localStorage.removeItem(PREFIXO + chave); } catch { /* ignora */ } }
+
+export const getRevisao = () => revisao;
+export function aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
+function notificar(tipo) { revisao++; ouvintes.forEach((fn) => { try { fn(tipo); } catch (e) { console.error(e); } }); }
+
+/* ---------- Registros ---------- */
+export function registros() {
+  if (!cacheRegistros) {
+    const lista = ler(CH.registros, []);
+    cacheRegistros = Array.isArray(lista) ? lista.filter((r) => validarRegistro(r).ok) : [];
+    cacheRegistros.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
+  }
+  return cacheRegistros;
+}
+function salvarRegistros(lista) {
+  lista.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
+  cacheRegistros = lista;
+  const ok = gravar(CH.registros, lista);
+  notificar('registros');
+  return ok;
+}
+export const registroPorData = (iso) => registros().find((r) => r.dataDormir === iso) || null;
+export const registroPorId = (id) => registros().find((r) => r.id === id) || null;
+
+const novoId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const numOuNull = (v, max) => {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n) : NaN;
+};
+
+/** Valida e normaliza um registro. Retorna {ok, erros, registro}. */
+export function validarRegistro(r) {
+  const erros = [];
+  if (!r || typeof r !== 'object') return { ok: false, erros: ['Registro inválido.'] };
+  if (!dataValida(r.dataDormir)) erros.push('Data em que foi dormir inválida.');
+  if (!horaValida(r.horaDormir)) erros.push('Horário em que foi dormir inválido.');
+  if (!dataValida(r.dataAcordar)) erros.push('Data em que acordou inválida.');
+  if (!horaValida(r.horaAcordar)) erros.push('Horário em que acordou inválido.');
+  const latencia = numOuNull(r.latencia, 600);
+  const despertares = numOuNull(r.despertares, 50);
+  const tempoAcordado = numOuNull(r.tempoAcordado, 900);
+  if (Number.isNaN(latencia)) erros.push('Tempo para pegar no sono inválido.');
+  if (Number.isNaN(despertares)) erros.push('Número de despertares inválido.');
+  if (Number.isNaN(tempoAcordado)) erros.push('Tempo acordado durante a noite inválido.');
+  const sensacao = r.sensacao === null || r.sensacao === undefined || r.sensacao === '' ? null : Number(r.sensacao);
+  if (sensacao !== null && !(sensacao >= 1 && sensacao <= 5)) erros.push('Sensação ao acordar inválida.');
+  if (!erros.length) {
+    const naCama = duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar);
+    if (naCama <= 0) erros.push('O horário de acordar precisa ser depois do horário de dormir.');
+    else if (naCama > 24 * 60) erros.push('O intervalo entre dormir e acordar passa de 24 horas.');
+    else if ((latencia || 0) + (tempoAcordado || 0) >= naCama) erros.push('Os tempos descontados são maiores que o tempo na cama.');
+  }
+  if (erros.length) return { ok: false, erros };
+  return {
+    ok: true, erros,
+    registro: {
+      id: typeof r.id === 'string' && r.id ? r.id : novoId(),
+      dataDormir: r.dataDormir, horaDormir: r.horaDormir, dataAcordar: r.dataAcordar, horaAcordar: r.horaAcordar,
+      latencia, despertares, tempoAcordado, sensacao,
+      obs: typeof r.obs === 'string' ? r.obs.slice(0, 500) : '',
+      demo: !!r.demo,
+      criadoEm: r.criadoEm || new Date().toISOString(),
+      atualizadoEm: new Date().toISOString(),
+    },
+  };
+}
+
+/** Salva (cria ou edita). Impede duas noites na mesma data. */
+export function salvarRegistro(dados) {
+  const v = validarRegistro(dados);
+  if (!v.ok) return v;
+  const lista = registros().slice();
+  const dup = lista.find((x) => x.dataDormir === v.registro.dataDormir && x.id !== dados.id);
+  if (dup) return { ok: false, duplicado: dup, erros: ['Já existe um registro para a noite de ' + v.registro.dataDormir.split('-').reverse().join('/') + '.'] };
+  const i = lista.findIndex((x) => x.id === dados.id);
+  if (i >= 0) { v.registro.criadoEm = lista[i].criadoEm; lista[i] = v.registro; }
+  else lista.push(v.registro);
+  const ok = salvarRegistros(lista);
+  if (!ok) return { ok: false, erros: ['Não foi possível salvar: o armazenamento do navegador está cheio.'] };
+  return { ok: true, registro: v.registro, editado: i >= 0 };
+}
+
+export function excluirRegistro(id) {
+  const lista = registros().filter((r) => r.id !== id);
+  salvarRegistros(lista);
+}
+export function removerDemonstracao() {
+  const lista = registros().filter((r) => !r.demo);
+  const n = registros().length - lista.length;
+  salvarRegistros(lista);
+  return n;
+}
+export const temDemonstracao = () => registros().some((r) => r.demo);
+
+export function adicionarVarios(lista) {
+  const atuais = registros().slice();
+  const datas = new Set(atuais.map((r) => r.dataDormir));
+  let n = 0;
+  for (const r of lista) {
+    if (datas.has(r.dataDormir)) continue;
+    const v = validarRegistro(r);
+    if (v.ok) { atuais.push(v.registro); datas.add(r.dataDormir); n++; }
+  }
+  salvarRegistros(atuais);
+  return n;
+}
+
+/* ---------- Metas e preferências ---------- */
+export function metas() { return { ...METAS_PADRAO, ...ler(CH.metas, {}) }; }
+export function salvarMetas(m) {
+  const meta = Number(m.metaHoras);
+  if (!(meta >= 3 && meta <= 14)) return { ok: false, erro: 'A meta deve ficar entre 3 e 14 horas.' };
+  if (!horaValida(m.horaDormir) || !horaValida(m.horaAcordar)) return { ok: false, erro: 'Horários inválidos.' };
+  const lat = Number(m.latencia);
+  if (!(lat >= 0 && lat <= 180)) return { ok: false, erro: 'O tempo para pegar no sono deve ficar entre 0 e 180 minutos.' };
+  gravar(CH.metas, { metaHoras: Math.round(meta * 4) / 4, horaDormir: m.horaDormir, horaAcordar: m.horaAcordar, latencia: Math.round(lat) });
+  notificar('metas');
+  return { ok: true };
+}
+export function prefs() { return { ...PREFS_PADRAO, ...ler(CH.prefs, {}) }; }
+export function salvarPrefs(parcial) {
+  const p = { ...prefs(), ...parcial };
+  p.nome = String(p.nome || '').slice(0, 40);
+  gravar(CH.prefs, p);
+  notificar('prefs');
+  return p;
+}
+
+/* ---------- Backup ---------- */
+export function exportarBackup() {
+  return {
+    app: 'Sono em Dia', versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
+    registros: registros(), metas: metas(), prefs: prefs(),
+  };
+}
+
+/** Valida um backup e retorna um relatório. Datas impossíveis (29/02 em ano comum, 31/04) são rejeitadas. */
+export function analisarBackup(obj) {
+  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.registros)) {
+    return { ok: false, erro: 'Arquivo não reconhecido. Use um backup exportado pelo Sono em Dia.' };
+  }
+  const validos = [], rejeitados = [];
+  const datas = new Set();
+  obj.registros.forEach((r, i) => {
+    const v = validarRegistro(r);
+    if (!v.ok) rejeitados.push({ linha: i + 1, data: r && r.dataDormir, motivo: v.erros[0] });
+    else if (datas.has(v.registro.dataDormir)) rejeitados.push({ linha: i + 1, data: r.dataDormir, motivo: 'Noite duplicada no arquivo.' });
+    else { datas.add(v.registro.dataDormir); validos.push(v.registro); }
+  });
+  return { ok: true, validos, rejeitados, metas: obj.metas, prefs: obj.prefs };
+}
+
+export function aplicarBackup(analise, modo = 'mesclar') {
+  let lista;
+  if (modo === 'substituir') lista = analise.validos.slice();
+  else {
+    const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+    analise.validos.forEach((r) => mapa.set(r.dataDormir, r));
+    lista = [...mapa.values()];
+  }
+  if (analise.metas && typeof analise.metas === 'object') {
+    const m = { ...METAS_PADRAO, ...analise.metas };
+    if (lerHora(m.horaDormir) !== null) salvarMetas(m);
+  }
+  return salvarRegistros(lista);
+}
+
+export function apagarTudo() {
+  Object.values(CH).forEach((c) => removerBruto(c));
+  cacheRegistros = null;
+  notificar('tudo');
+}
+
+export function usoArmazenamento() {
+  let bytes = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIXO)) bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+    }
+  } catch { /* ignora */ }
+  return bytes;
+}
+
+export { lerData };

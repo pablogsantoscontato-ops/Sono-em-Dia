@@ -1,0 +1,41 @@
+/* Conteúdo da página Perguntas (FAQ) — somente dúvidas sobre o sono.
+   Para adicionar: inclua um objeto { id, cat, p, r }. */
+export const CATEGORIAS = [
+  { id: 'quantidade', nome: 'Quantidade de sono', icone: 'relogio' },
+  { id: 'dificuldade', nome: 'Dificuldade para dormir', icone: 'lua' },
+  { id: 'cansaco', nome: 'Cansaço e sonolência', icone: 'zzz' },
+  { id: 'rotina', nome: 'Rotina e horários', icone: 'calendario' },
+  { id: 'sonecas', nome: 'Sonecas', icone: 'cama' },
+  { id: 'sonhos', nome: 'Sonhos e fases do sono', icone: 'brilho' },
+];
+
+export const PERGUNTAS = [
+  { id: 'q1', cat: 'quantidade', p: 'Quantas horas devo dormir?', r: 'Como referência geral, a maioria dos adultos se sente bem com 7 a 9 horas por noite. Adolescentes costumam precisar de um pouco mais, e a necessidade varia de pessoa para pessoa. Use essa faixa como ponto de partida, não como regra.' },
+  { id: 'q2', cat: 'quantidade', p: 'Dormir 6 horas por noite é suficiente?', r: 'Para a maioria dos adultos, 6 horas costuma ficar abaixo do recomendado. Algumas pessoas relatam se sentir bem, mas dormir pouco com frequência tende a afetar atenção, humor e disposição. Observe como você se sente durante o dia.' },
+  { id: 'q3', cat: 'quantidade', p: 'Dormir demais faz mal?', r: 'Dormir mais do que o habitual de vez em quando, como para compensar uma noite ruim, é comum. Se você precisa dormir muito mais do que 9–10 horas com frequência e ainda acorda cansado, vale conversar com um profissional de saúde.' },
+  { id: 'q4', cat: 'quantidade', p: 'Dá para "recuperar" o sono no fim de semana?', r: 'Dormir um pouco mais pode aliviar parte do cansaço, mas não compensa totalmente várias noites curtas. Grandes diferenças de horário entre a semana e o fim de semana também podem bagunçar a rotina.' },
+  { id: 'q5', cat: 'quantidade', p: 'Qual a diferença entre tempo na cama e tempo dormindo?', r: 'Tempo na cama vai de quando você deita até quando levanta. Tempo dormindo desconta o tempo para pegar no sono e os períodos acordado durante a noite. É por isso que o Sono em Dia mostra os dois valores.' },
+  { id: 'q6', cat: 'dificuldade', p: 'Por que demoro para pegar no sono?', r: 'Causas comuns incluem telas e luz forte à noite, cafeína no fim do dia, preocupações, horários irregulares e cochilos longos à tarde. Levar até uns 20–30 minutos é relativamente comum; se for sempre muito mais, observe seus hábitos.' },
+  { id: 'q7', cat: 'dificuldade', p: 'O que fazer quando não consigo dormir?', r: 'Se passar uns 20 minutos sem conseguir dormir, pode ajudar levantar, ir para um ambiente com pouca luz e fazer algo calmo (como ler algo leve) até sentir sono. Evite olhar o relógio e o celular repetidamente.' },
+  { id: 'q8', cat: 'dificuldade', p: 'Acordar de madrugada é normal?', r: 'Despertares breves durante a noite são normais e muitas vezes nem lembramos deles. Se você acorda e demora muito para voltar a dormir com frequência, vale revisar a rotina e, se persistir, buscar orientação profissional.' },
+  { id: 'q9', cat: 'dificuldade', p: 'Ansiedade atrapalha o sono?', r: 'Preocupações e estresse costumam dificultar o sono. Rotinas calmas antes de deitar, respiração tranquila e anotar pendências para o dia seguinte podem ajudar. Se a ansiedade for intensa, procure apoio de um profissional.' },
+  { id: 'q10', cat: 'dificuldade', p: 'Exercício à noite atrapalha?', r: 'Atividade física regular costuma favorecer o sono. Para algumas pessoas, treinos muito intensos perto da hora de deitar podem deixar o corpo agitado. Se for o seu caso, tente terminar o exercício algumas horas antes.' },
+  { id: 'q11', cat: 'cansaco', p: 'Por que acordo cansado mesmo dormindo bastante?', r: 'Pode estar ligado a horários irregulares, sono interrompido, álcool à noite, ambiente desconfortável ou outros fatores. Registre suas noites e a sensação ao acordar para observar padrões. Se o cansaço persistir, converse com um profissional de saúde.' },
+  { id: 'q12', cat: 'cansaco', p: 'Sentir sono depois do almoço é normal?', r: 'Sim, é comum sentir uma queda de energia no início da tarde. Refeições muito pesadas e noites curtas podem intensificar essa sonolência.' },
+  { id: 'q13', cat: 'cansaco', p: 'Café ajuda ou atrapalha?', r: 'A cafeína pode aumentar o estado de alerta, mas seu efeito dura várias horas. Consumir café, chá-preto, refrigerantes de cola ou energéticos no fim da tarde ou à noite pode dificultar o sono.' },
+  { id: 'q14', cat: 'cansaco', p: 'Quando devo procurar um médico?', r: 'Procure um profissional se tiver dificuldade para dormir ou cansaço intenso por semanas, roncos muito altos com pausas na respiração, sonolência perigosa durante o dia (como ao dirigir) ou qualquer preocupação com sua saúde. O Sono em Dia é apenas informativo.' },
+  { id: 'q15', cat: 'rotina', p: 'Por que manter horários regulares?', r: 'O corpo funciona melhor com uma rotina previsível. Dormir e acordar em horários parecidos, inclusive no fim de semana, ajuda a pegar no sono com mais facilidade e acordar mais disposto.' },
+  { id: 'q16', cat: 'rotina', p: 'Qual o melhor horário para dormir?', r: 'Não existe um horário único ideal. O mais importante é dormir o suficiente e com regularidade. Uma boa forma de escolher: parta do horário em que precisa acordar e volte o número de horas da sua meta, como faz o Planejador de Sono.' },
+  { id: 'q17', cat: 'rotina', p: 'Luz da manhã ajuda no sono?', r: 'Sim. Receber luz natural pela manhã ajuda a sinalizar ao corpo que o dia começou, o que favorece sentir sono no horário certo à noite.' },
+  { id: 'q18', cat: 'rotina', p: 'Usar o celular na cama atrapalha?', r: 'Telas mantêm a mente ativa e a luz pode atrasar o sono. Deixar o celular longe da cama e evitar telas perto da hora de dormir costuma ajudar.' },
+  { id: 'q19', cat: 'rotina', p: 'Trabalho em turnos: como organizar o sono?', r: 'Tente manter um bloco de sono fixo sempre que possível, escureça bem o quarto durante o dia e reduza ruídos. Quem trabalha em turnos deve conversar com um profissional se tiver dificuldades persistentes.' },
+  { id: 'q20', cat: 'sonecas', p: 'Cochilar faz bem?', r: 'Cochilos curtos, de cerca de 20 a 30 minutos no início da tarde, podem ajudar a recuperar a disposição. Cochilos longos ou no fim da tarde podem atrapalhar o sono da noite.' },
+  { id: 'q21', cat: 'sonecas', p: 'Por que acordo pior depois de uma soneca longa?', r: 'Ao dormir por mais tempo, você pode acordar em um sono mais profundo e sentir aquela "ressaca" de sono por um tempo. Sonecas curtas tendem a evitar isso.' },
+  { id: 'q22', cat: 'sonecas', p: 'Apertar "soneca" no despertador ajuda?', r: 'Interromper o sono várias vezes com a função soneca costuma não trazer descanso real. Em geral, é melhor programar o despertador para o horário em que você realmente vai levantar.' },
+  { id: 'q23', cat: 'sonhos', p: 'O que são as fases do sono?', r: 'Durante a noite passamos por fases de sono mais leve, sono profundo e sono REM, quando ocorrem muitos dos sonhos. Esses ciclos se repetem algumas vezes por noite, com durações que variam de pessoa para pessoa e de noite para noite.' },
+  { id: 'q24', cat: 'sonhos', p: 'Os ciclos de sono duram exatamente 90 minutos?', r: 'Não exatamente. É comum citar algo em torno de 90 minutos, mas a duração varia. Por isso o Planejador do Sono em Dia trabalha com estimativas e não promete horários "perfeitos".' },
+  { id: 'q25', cat: 'sonhos', p: 'Por que às vezes não lembro dos sonhos?', r: 'É normal não lembrar dos sonhos. Lembramos mais quando acordamos durante ou logo depois de um sonho.' },
+  { id: 'q26', cat: 'sonhos', p: 'Pesadelos frequentes são preocupantes?', r: 'Pesadelos ocasionais são comuns, especialmente em períodos de estresse. Se forem frequentes e atrapalharem seu descanso ou seu dia, vale buscar orientação profissional.' },
+  { id: 'q27', cat: 'quantidade', p: 'O que é eficiência do sono?', r: 'É a proporção do tempo na cama em que você realmente dormiu. Quanto menos tempo acordado na cama, maior a eficiência.' },
+  { id: 'q28', cat: 'dificuldade', p: 'Ler antes de dormir ajuda?', r: 'Para muita gente, uma leitura leve em papel e com luz suave ajuda a relaxar. Prefira conteúdos tranquilos e evite telas muito brilhantes.' },
+];
