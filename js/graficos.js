@@ -58,6 +58,48 @@ function planoB(caixa, fb) {
 }
 
 /**
+ * Ajusta o gráfico à quantidade de dados, para não "quebrar" nem ficar enganoso:
+ * - poucos registros → caixa mais baixa, pontos visíveis, barras sem ficar gigantes;
+ * - muitos pontos → sem marcadores, linhas finas, menos rótulos no eixo;
+ * - valores inválidos (NaN/Infinity) viram lacunas em vez de erro.
+ */
+function adaptar(cfg, caixa) {
+  const ds = cfg.dados.datasets;
+  ds.forEach((d) => { if (Array.isArray(d.data)) d.data = d.data.map((v) => (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v)) ? null : v)); });
+  const rotulos = (cfg.dados.labels || []).length;
+  const reais = Number.isFinite(cfg.registros) ? cfg.registros : ds[0] && Array.isArray(ds[0].data) ? ds[0].data.filter((v) => v !== null).length : 0;
+  const circular = cfg.tipo === 'doughnut' || cfg.tipo === 'pie';
+  caixa.classList.toggle('g-compacto', !circular && reais <= 3);
+  caixa.classList.toggle('g-medio', !circular && reais > 3 && reais <= 7);
+  if (circular) return { reais: 99, rotulos };
+  const cel = ehCelular();
+  if (cfg.categorias) return { reais, rotulos, semNota: true };
+  ds.forEach((d) => {
+    const tipo = d.type || cfg.tipo;
+    if (tipo === 'line' && d.borderDash === undefined) {
+      if (reais <= 2) { d.pointRadius = 5; d.pointHoverRadius = 7; }
+      else if (rotulos > 90) { d.pointRadius = 0; d.borderWidth = Math.min(d.borderWidth || 2, 1.6); d.tension = Math.min(d.tension ?? 0.3, 0.25); }
+    }
+    if (tipo === 'bar') {
+      d.maxBarThickness = Math.min(d.maxBarThickness || 40, rotulos <= 3 ? 44 : rotulos > 60 ? 10 : d.maxBarThickness || 40);
+      if (rotulos > 60) d.borderRadius = 2;
+      d.minBarLength = 2;
+    }
+  });
+  return { reais, rotulos, extra: { scales: { x: { ticks: { maxTicksLimit: cel ? 5 : (rotulos > 40 ? 10 : 14) } } } } };
+}
+
+function notaPoucos(caixa, info) {
+  const prox = caixa.nextElementSibling;
+  if (prox && prox.classList.contains('grafico-nota')) prox.remove();
+  if (!info || info.semNota || info.reais === 0 || info.reais > 3) return;
+  const p = document.createElement('p');
+  p.className = 'grafico-nota';
+  p.textContent = 'Poucos dados neste período: o gráfico fica menor. Com mais noites registradas ele passa a mostrar tendências.';
+  caixa.after(p);
+}
+
+/**
  * Gráfico sob demanda.
  * @param {HTMLElement} caixa elemento .grafico-caixa (recebe o canvas)
  * @param {() => {tipo, dados, opcoes, pontos, fallback}} gerar
@@ -72,24 +114,27 @@ export function graficoSobDemanda(caixa, gerar) {
       if (!chart) return;
       try {
         const cfg = novoGerar();
-        if (cfg.vazio) { ctrl.destruir(); caixa.innerHTML = cfg.vazio; return; }
+        if (cfg.vazio) { ctrl.destruir(); caixa.innerHTML = cfg.vazio; notaPoucos(caixa, null); caixa.classList.remove('g-compacto', 'g-medio'); return; }
+        const info = adaptar(cfg, caixa); notaPoucos(caixa, info);
         chart.data.labels = cfg.dados.labels;
         chart.data.datasets.forEach((ds, i) => { if (cfg.dados.datasets[i]) Object.assign(ds, cfg.dados.datasets[i]); });
         if (chart.data.datasets.length !== cfg.dados.datasets.length) chart.data.datasets = cfg.dados.datasets;
-        chart.options = mesclar(opcoesBase(cfg.pontos || 0), cfg.opcoes || {});
+        chart.options = mesclar(mesclar(opcoesBase(cfg.pontos || 0), info.extra || {}), cfg.opcoes || {});
         chart.update();
       } catch (e) { console.error(e); planoB(caixa, novoGerar().fallback); }
     },
     destruir() { if (chart) { chart.destroy(); ativos.delete(chart); chart = null; } },
   };
   const desenhar = () => {
-    const cfg = pendente();
+    let cfg;
+    try { cfg = pendente(); } catch (e) { console.error(e); planoB(caixa, null); caixa.classList.remove('esqueleto'); return; }
     if (cfg.vazio) { caixa.innerHTML = cfg.vazio; caixa.classList.remove('esqueleto'); return; }
     try {
       if (typeof window.Chart === 'undefined') throw new Error('Chart.js indisponível');
+      const info = adaptar(cfg, caixa); notaPoucos(caixa, info);
       caixa.innerHTML = '<canvas></canvas>';
       chart = new window.Chart(caixa.querySelector('canvas'), {
-        type: cfg.tipo, data: cfg.dados, options: mesclar(opcoesBase(cfg.pontos || 0), cfg.opcoes || {}),
+        type: cfg.tipo, data: cfg.dados, options: mesclar(mesclar(opcoesBase(cfg.pontos || 0), info.extra || {}), cfg.opcoes || {}),
       });
       ativos.add(chart);
     } catch (e) { console.error(e); planoB(caixa, cfg.fallback); }

@@ -54,6 +54,9 @@ const P = {
   sair: '<path d="M18 6 6 18M6 6l12 12"/>',
   minimizar: '<path d="m6 9 6 6 6-6"/>',
   vassoura: '<path d="M3 21h18M5 21l2-9h10l2 9M9 12V3h6v9"/>',
+  expandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  reduzir: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  pontos: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
 };
 
 export function icone(nome, cls = '') {

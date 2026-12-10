@@ -9,12 +9,12 @@ import { graficoSobDemanda, cores, gradienteArea, htmlVazio } from '../graficos.
 export function formMetasHTML(m) {
   return `<form id="form-metas" class="form-metas" novalidate>
     <div class="linha-campos">
-      <div class="campo"><label for="m-horas">Meta de horas por noite</label><input type="number" id="m-horas" inputmode="decimal" min="3" max="14" step="0.25" value="${m.metaHoras}"><span class="dica">Referência geral: 7 a 9 horas para a maioria dos adultos — não é regra universal.</span></div>
-      <div class="campo"><label for="m-lat">Tempo para pegar no sono (min)</label><input type="number" id="m-lat" inputmode="numeric" min="0" max="180" step="1" value="${m.latencia}"></div>
+      <div class="campo"><label for="m-horas">Meta de horas por noite</label><input type="number" id="m-horas" inputmode="decimal" min="3" max="14" step="0.25" value="${m.metaHoras}"><span class="dica">Quantas horas de sono você quer ter por noite. Ex.: 7.5 = 7h30. A maioria dos adultos fica entre 7 e 9.</span></div>
+      <div class="campo"><label for="m-lat">Tempo para pegar no sono (min)</label><input type="number" id="m-lat" inputmode="numeric" min="0" max="180" step="1" value="${m.latencia}"><span class="dica">Em média, quanto você demora para adormecer depois de deitar. Usado no Planejador e no registro rápido.</span></div>
     </div>
     <div class="linha-campos">
-      <div class="campo"><label for="m-dorm">Horário desejado para dormir</label><input type="time" id="m-dorm" value="${m.horaDormir}"></div>
-      <div class="campo"><label for="m-acord">Horário desejado para acordar</label><input type="time" id="m-acord" value="${m.horaAcordar}"></div>
+      <div class="campo"><label for="m-dorm">Horário desejado para dormir</label><input type="time" id="m-dorm" value="${m.horaDormir}"><span class="dica">A hora em que você quer deitar na maioria das noites.</span></div>
+      <div class="campo"><label for="m-acord">Horário desejado para acordar</label><input type="time" id="m-acord" value="${m.horaAcordar}"><span class="dica">A hora do seu despertador.</span></div>
     </div>
     <p class="mini" id="m-previa"></p>
     <div class="erros" id="m-erro" role="alert"></div>

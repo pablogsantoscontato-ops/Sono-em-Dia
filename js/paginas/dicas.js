@@ -44,7 +44,7 @@ export function montar(el) {
     renderItem: (d, termos) => {
       const feita = dicasPraticando().includes(d.id);
       const li = document.createElement('li');
-      li.className = 'dica' + (feita ? ' feita' : '');
+      li.className = 'dica-item' + (feita ? ' feita' : '');
       li.dataset.id = d.id;
       li.innerHTML = `<span class="dica-num">${String(ordem[d.id]).padStart(2, '0')}</span>
         <div><span class="dica-cat">${cat[d.cat].nome}</span><h3></h3><p class="dica-desc"></p>
@@ -59,7 +59,7 @@ export function montar(el) {
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('.btn-tentar'); if (!b) return;
-    const li = b.closest('.dica');
+    const li = b.closest('.dica-item');
     const on = alternarDicaPraticando(li.dataset.id);
     b.setAttribute('aria-pressed', on);
     b.innerHTML = on ? icone('check') + 'Praticando' : icone('plus') + 'Vou praticar';

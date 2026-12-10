@@ -36,20 +36,35 @@ async function criarPainel() {
   painel.innerHTML = `<header class="mp-cab">
       <span class="mp-av">${mascote(30)}</span>
       <div class="mp-tit"><b>Assistente do Sono</b><small>Local · sem internet</small></div>
-      <button type="button" class="btn-icone" data-a="limpar" title="Limpar conversa" aria-label="Limpar conversa">${icone('vassoura')}</button>
-      <button type="button" class="btn-icone" data-a="ocultar" title="Ocultar assistente" aria-label="Ocultar assistente">${icone('olhoFechado')}</button>
+      <button type="button" class="btn-icone" data-a="cheia" title="Tela cheia" aria-label="Abrir em tela cheia" aria-pressed="false">${icone('expandir')}</button>
+      <div class="mp-menu-wrap">
+        <button type="button" class="btn-icone" data-a="menu" title="Mais opções" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">${icone('pontos')}</button>
+        <div class="mp-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-a="limpar">${icone('vassoura')} Limpar conversa</button>
+          <a role="menuitem" href="#assistente" data-a="pagina">${icone('assistente')} Abrir na página do assistente</a>
+          <button type="button" role="menuitem" data-a="ocultar">${icone('olhoFechado')} Ocultar o mascote</button>
+        </div>
+      </div>
       <button type="button" class="btn-icone" data-a="min" title="Minimizar (Esc)" aria-label="Minimizar">${icone('minimizar')}</button>
     </header><div class="mp-corpo"></div>`;
   $('#mascote-raiz').appendChild(painel);
   chat = criarChat(painel.querySelector('.mp-corpo'), { compacto: true });
   painel.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    const menu = painel.querySelector('.mp-menu'), btnMenu = painel.querySelector('[data-a="menu"]');
+    if (a !== 'menu') { menu.hidden = true; btnMenu.setAttribute('aria-expanded', 'false'); }
+    if (a === 'menu') { menu.hidden = !menu.hidden; btnMenu.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) menu.querySelector('[role=menuitem]').focus(); }
+    if (a === 'cheia') telaCheia(!painel.classList.contains('cheia'));
+    if (a === 'pagina') fechar(true);
     if (a === 'min') fechar();
     if (a === 'limpar') chat.limpar();
     if (a === 'ocultar') {
       const ok = await confirmar({ titulo: 'Ocultar o assistente?', texto: 'O mascote some do canto da tela. Você pode reativá-lo em Configurações ou na página Assistente do Sono. Sua conversa não será apagada.', ok: 'Ocultar' });
       if (ok) { salvarPrefs({ mascote: false }); aviso('Assistente ocultado. Reative em Configurações.', 'info'); }
     }
+  });
+  document.addEventListener('click', (e) => {
+    if (!painel.contains(e.target)) { painel.querySelector('.mp-menu').hidden = true; painel.querySelector('[data-a="menu"]').setAttribute('aria-expanded', 'false'); }
   });
   if (window.visualViewport) {
     const ajustar = () => {
@@ -70,8 +85,20 @@ async function abrir() {
   setTimeout(() => chat.focar(), 120);
 }
 
+function telaCheia(on) {
+  painel.classList.toggle('cheia', on);
+  document.documentElement.classList.toggle('chat-cheio', on);
+  const b = painel.querySelector('[data-a="cheia"]');
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Sair da tela cheia' : 'Abrir em tela cheia');
+  b.title = on ? 'Sair da tela cheia' : 'Tela cheia';
+  b.innerHTML = icone(on ? 'reduzir' : 'expandir');
+  setTimeout(() => chat.focar(), 60);
+}
+
 function fechar(silencioso) {
   if (!painel) return;
+  if (painel.classList.contains('cheia')) telaCheia(false);
   aberto = false;
   painel.classList.remove('vis');
   botao.classList.remove('aberto');

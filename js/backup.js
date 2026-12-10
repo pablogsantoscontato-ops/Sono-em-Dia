@@ -26,16 +26,94 @@ export function baixarCSV() {
   return nome;
 }
 
-/** Lê e valida um arquivo de backup. Retorna {ok, analise} ou {ok:false, erro}. */
+/** Lê e valida um arquivo de backup (.json) ou a planilha (.csv) do próprio site.
+    Retorna {ok, analise} ou {ok:false, erro}. */
 export async function lerArquivo(arq) {
   if (!arq) return { ok: false, erro: 'Nenhum arquivo selecionado.' };
   if (arq.size > TAMANHO_MAX) return { ok: false, erro: 'Arquivo muito grande (máximo de 5 MB).' };
-  if (!/\.json$/i.test(arq.name) && arq.type && !/json/.test(arq.type)) return { ok: false, erro: 'Escolha o arquivo .json gerado pelo botão "Baixar cópia dos meus dados".' };
+  if (!arq.size) return { ok: false, erro: 'O arquivo está vazio.' };
+  const ehCSV = /\.csv$/i.test(arq.name) || /csv/.test(arq.type || '');
+  const ehJSON = /\.json$/i.test(arq.name) || /json/.test(arq.type || '');
+  if (!ehCSV && !ehJSON) return { ok: false, erro: 'Formato não reconhecido. Use o arquivo .json ("Baixar cópia dos meus dados") ou a planilha .csv baixada aqui no site.' };
+  const texto = (await arq.text()).replace(/^\ufeff/, '');
+  if (ehCSV) return lerCSV(texto);
   let obj;
-  try { obj = JSON.parse(await arq.text()); } catch { return { ok: false, erro: 'Não foi possível ler o arquivo. Ele precisa ser o .json gerado pelo Sono em Dia.' }; }
+  try { obj = JSON.parse(texto); } catch { return { ok: false, erro: 'O arquivo está corrompido ou incompleto: não foi possível ler o conteúdo. Baixe a cópia de novo no aparelho de origem.' }; }
+  if (obj && typeof obj === 'object' && !Array.isArray(obj.registros) && obj.app !== 'Sono em Dia') return { ok: false, erro: 'Este arquivo não é uma cópia do Sono em Dia (parece ser de outro aplicativo).' };
   const an = A.analisarBackup(obj);
   if (!an.ok) return { ok: false, erro: an.erro };
+  an.formato = 'json';
+  an.exportadoEm = typeof obj.exportadoEm === 'string' ? obj.exportadoEm : null;
+  an.versao = obj.versao ?? null;
   return { ok: true, analise: an };
+}
+
+/* ---------- Planilha CSV ---------- */
+function dividirCSV(texto, sep) {
+  const linhas = []; let campo = '', linha = [], aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') aspas = false; else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && texto[i + 1] === '\n') i++; linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+    else campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas.filter((l) => l.some((x) => x.trim()));
+}
+const dataBR = (t) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((t || '').trim()); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (t || '').trim(); };
+const horaCSV = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec((t || '').trim()); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : (t || '').trim(); };
+
+export function lerCSV(texto) {
+  const primeira = texto.split(/\r?\n/)[0] || '';
+  const sep = (primeira.match(/;/g) || []).length >= (primeira.match(/,/g) || []).length ? ';' : ',';
+  const linhas = dividirCSV(texto, sep);
+  const cab = (linhas[0] || []).map((x) => x.trim().toLowerCase());
+  if (!cab[0] || !cab[0].startsWith('noite') || !cab.some((c) => c.startsWith('acordou'))) {
+    return { ok: false, erro: 'Esta planilha não está no formato do Sono em Dia. Use a planilha baixada no botão "Baixar planilha" sem mudar as colunas.' };
+  }
+  const regs = linhas.slice(1).map((l) => ({
+    dataDormir: dataBR(l[0]), horaDormir: horaCSV(l[1]), dataAcordar: dataBR(l[2]), horaAcordar: horaCSV(l[3]),
+    latencia: l[4], despertares: l[5], tempoAcordado: l[6], sensacao: l[7], obs: l[10] || '',
+  }));
+  const an = A.analisarBackup({ registros: regs });
+  if (!an.ok) return an;
+  an.formato = 'csv'; an.exportadoEm = null; an.versao = null;
+  an.metas = undefined; an.prefs = undefined; an.dicas = undefined; an.chat = undefined;
+  // A planilha não traz IDs: reaproveita o ID da noite existente para não duplicar.
+  const porData = new Map(A.registros().map((r) => [r.dataDormir, r]));
+  an.validos.forEach((r) => { const ex = porData.get(r.dataDormir); if (ex) r.id = ex.id; });
+  return { ok: true, analise: an };
+}
+
+/* ---------- Prévia detalhada ---------- */
+const CAMPOS = ['horaDormir', 'dataAcordar', 'horaAcordar', 'latencia', 'despertares', 'tempoAcordado', 'sensacao', 'obs'];
+const igual = (a, b) => CAMPOS.every((k) => (a[k] ?? null) === (b[k] ?? null) || (String(a[k] ?? '') === String(b[k] ?? '')));
+
+/** Compara o arquivo com o que já está no navegador. */
+export function detalharImportacao(an) {
+  const atuais = new Map(A.registros().map((r) => [r.dataDormir, r]));
+  const novas = [], iguais = [], diferentes = [];
+  an.validos.forEach((r) => {
+    const ex = atuais.get(r.dataDormir);
+    if (!ex) novas.push(r); else if (igual(r, ex)) iguais.push(r); else diferentes.push({ arquivo: r, atual: ex });
+  });
+  const datas = an.validos.map((r) => r.dataDormir).sort();
+  const efs = an.validos.map(C.efetivo);
+  const media = efs.length ? Math.round(efs.reduce((s, x) => s + x, 0) / efs.length) : 0;
+  const metaArq = an.metas && Number(an.metas.metaHoras) >= 3 ? Math.round(Number(an.metas.metaHoras) * 60) : C.metaMin();
+  const naMeta = efs.filter((x) => x >= metaArq).length;
+  const sens = an.validos.map((r) => r.sensacao).filter((x) => x);
+  const soEmAtual = [...atuais.keys()].filter((d) => !an.validos.some((r) => r.dataDormir === d)).length;
+  const demo = an.validos.filter((r) => r.demo).length;
+  return {
+    total: an.validos.length, novas, iguais, diferentes, soEmAtual, demo,
+    inicio: datas[0] || null, fim: datas[datas.length - 1] || null,
+    media, naMeta, metaArq, sensMedia: sens.length ? sens.reduce((s, x) => s + x, 0) / sens.length : null,
+    atuais: atuais.size,
+  };
 }
 
 /** Resumo do que existe no backup, para mostrar antes de restaurar. */

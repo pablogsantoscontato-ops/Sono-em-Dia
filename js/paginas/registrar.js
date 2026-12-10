@@ -23,21 +23,21 @@ export function montar(el, params) {
       <div class="card-cab"><h2 id="form-tit">${icone('registrar')} Nova noite</h2><button type="button" class="btn btn-fantasma btn-peq" id="cancelar-ed" hidden>Cancelar edição</button></div>
       <fieldset class="bloco"><legend>Quando foi dormir</legend>
         <div class="linha-campos">
-          <div class="campo"><label for="f-dd">Data em que foi dormir</label><input type="date" id="f-dd" required max="${D.somarDias(ag.data, 1)}"></div>
-          <div class="campo"><label for="f-hd">Horário em que foi dormir</label><input type="time" id="f-hd" required></div>
+          <div class="campo"><label for="f-dd">Data em que foi dormir</label><input type="date" id="f-dd" required max="${D.somarDias(ag.data, 1)}"><span class="dica">O dia em que você deitou. Dormiu depois da meia-noite? Use o dia novo (ex.: deitou 00:30 de sexta → sexta).</span></div>
+          <div class="campo"><label for="f-hd">Horário em que foi dormir</label><input type="time" id="f-hd" required><span class="dica">A hora em que deitou para dormir (não precisa ser exata).</span></div>
         </div></fieldset>
       <fieldset class="bloco"><legend>Quando acordou</legend>
         <div class="linha-campos">
-          <div class="campo"><label for="f-da">Data em que acordou</label><input type="date" id="f-da" required><span class="dica" id="dica-da">Ajustada automaticamente quando a noite passa da meia-noite.</span></div>
-          <div class="campo"><label for="f-ha">Horário em que acordou</label><input type="time" id="f-ha" required></div>
+          <div class="campo"><label for="f-da">Data em que acordou</label><input type="date" id="f-da" required><span class="dica" id="dica-da">Preenchida sozinha: se acordou depois da meia-noite, vira o dia seguinte. Só mude se dormiu mais de um dia.</span></div>
+          <div class="campo"><label for="f-ha">Horário em que acordou</label><input type="time" id="f-ha" required><span class="dica">A hora em que acordou de vez, ex.: quando o despertador tocou.</span></div>
         </div></fieldset>
-      <fieldset class="bloco"><legend>Durante a noite <span class="muted">(opcional)</span></legend>
+      <fieldset class="bloco"><legend>Durante a noite <span class="muted">(opcional)</span></legend><p class="bloco-expl">Não lembra? Pode deixar em branco — o sono será calculado só pelos horários.</p>
         <div class="linha-campos">
-          <div class="campo"><label for="f-lat">Tempo para pegar no sono (min)</label><input type="number" id="f-lat" inputmode="numeric" min="0" max="600" step="1" placeholder="ex.: 15"></div>
-          <div class="campo"><label for="f-desp">Vezes que acordou</label><input type="number" id="f-desp" inputmode="numeric" min="0" max="50" step="1" placeholder="ex.: 1"></div>
-          <div class="campo"><label for="f-acord">Tempo acordado no total (min)</label><input type="number" id="f-acord" inputmode="numeric" min="0" max="900" step="1" placeholder="ex.: 10"></div>
+          <div class="campo"><label for="f-lat">Tempo para pegar no sono (min)</label><input type="number" id="f-lat" inputmode="numeric" min="0" max="600" step="1" placeholder="ex.: 15"><span class="dica">Quanto tempo ficou deitado até adormecer. É descontado do sono.</span></div>
+          <div class="campo"><label for="f-desp">Vezes que acordou</label><input type="number" id="f-desp" inputmode="numeric" min="0" max="50" step="1" placeholder="ex.: 1"><span class="dica">Quantas vezes acordou no meio da noite (ir ao banheiro conta).</span></div>
+          <div class="campo"><label for="f-acord">Tempo acordado no total (min)</label><input type="number" id="f-acord" inputmode="numeric" min="0" max="900" step="1" placeholder="ex.: 10"><span class="dica">Somando todas as vezes, quanto tempo ficou acordado. Também é descontado.</span></div>
         </div></fieldset>
-      <fieldset class="bloco"><legend>Como se sentiu ao acordar</legend>
+      <fieldset class="bloco"><legend>Como se sentiu ao acordar <span class="muted">(opcional)</span></legend><p class="bloco-expl">Toque na opção que mais combina. Ajuda a perceber se você descansa bem.</p>
         <div class="sensacoes" role="radiogroup" aria-label="Como se sentiu ao acordar">
           ${C.SENSACOES.map((s) => `<label class="sens"><input type="radio" name="sens" value="${s.v}"><span><i class="sens-n">${s.v}</i>${s.rotulo}</span></label>`).join('')}
         </div></fieldset>

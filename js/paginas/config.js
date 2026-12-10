@@ -80,9 +80,9 @@ export function montar(el) {
       </div>
       <label class="zona-arquivo" id="zona-arq" for="importar-arq">
         ${icone('upload')}
-        <span><b>Restaurar uma cópia</b><small>Arraste o arquivo .json aqui ou clique para escolher</small></span>
+        <span><b>Restaurar uma cópia</b><small>Arraste aqui o arquivo .json (cópia) ou .csv (planilha), ou clique para escolher. Antes de mudar qualquer coisa, o site mostra o que tem no arquivo.</small></span>
       </label>
-      <input type="file" id="importar-arq" accept="application/json,.json" class="sr">
+      <input type="file" id="importar-arq" accept="application/json,.json,text/csv,.csv" class="sr">
       <div id="relatorio" aria-live="polite"></div>
     </section>
 
@@ -140,15 +140,45 @@ export function montar(el) {
     const r = await B.lerArquivo(arq);
     if (!r.ok) { rel.innerHTML = `<div class="erros" style="margin-top:12px">${esc(r.erro)}</div>`; return; }
     const an = r.analise;
-    rel.innerHTML = `<div class="relatorio"><p>Arquivo <b>${esc(arq.name)}</b> contém: ${B.resumoBackup(an).map(esc).join(', ')}.</p>
-      ${an.rejeitados.length ? `<p class="erro-txt">${an.rejeitados.length} ${an.rejeitados.length === 1 ? 'registro inválido será ignorado' : 'registros inválidos serão ignorados'}.</p><details><summary>Ver quais</summary><ul>${an.rejeitados.slice(0, 50).map((x) => `<li>Item ${x.linha}${x.data ? ` (${esc(String(x.data))})` : ''}: ${esc(x.motivo)}</li>`).join('')}</ul></details>` : ''}
-      <p class="mini" style="margin-top:8px"><b>Juntar</b> mantém o que já está aqui e acrescenta o que vem do arquivo. <b>Substituir</b> troca tudo pelo conteúdo do arquivo.</p>
-      <div class="linha-btn"><button class="btn btn-primario btn-peq" data-modo="mesclar">Juntar com meus dados</button><button class="btn btn-fantasma btn-peq" data-modo="substituir">Substituir tudo</button></div></div>`;
+    const d = B.detalharImportacao(an);
+    const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+    const quando = an.exportadoEm && !Number.isNaN(Date.parse(an.exportadoEm)) ? new Date(an.exportadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : null;
+    const extras = [];
+    if (an.metas) extras.push(`Metas: ${D.fmtDur(Math.round(Number(an.metas.metaHoras) * 60))} por noite, deitar ${esc(String(an.metas.horaDormir || '—'))}, acordar ${esc(String(an.metas.horaAcordar || '—'))}`);
+    if (an.prefs && typeof an.prefs.nome === 'string' && an.prefs.nome) extras.push(`Nome: ${esc(an.prefs.nome.slice(0, 40))}`);
+    if (an.prefs && an.prefs.tema) extras.push(`Tema: ${esc({ escuro: 'escuro', claro: 'claro', sistema: 'do sistema' }[an.prefs.tema] || an.prefs.tema)}`);
+    if (Array.isArray(an.dicas) && an.dicas.length) extras.push(pl(an.dicas.length, 'dica em prática', 'dicas em prática'));
+    if (an.chat && Array.isArray(an.chat.mensagens) && an.chat.mensagens.length) extras.push(`Conversa com o assistente (${pl(an.chat.mensagens.length, 'mensagem', 'mensagens')})`);
+    const listaDif = d.diferentes.slice(0, 5).map((x) => `<li><b>${D.fmtData(x.arquivo.dataDormir)}</b>: aqui ${x.atual.horaDormir}–${x.atual.horaAcordar} · no arquivo ${x.arquivo.horaDormir}–${x.arquivo.horaAcordar}</li>`).join('');
+    rel.innerHTML = `<div class="relatorio imp">
+      <div class="imp-cab">${icone(an.formato === 'csv' ? 'estatisticas' : 'dados')}<div><b>${esc(arq.name)}</b><small>${an.formato === 'csv' ? 'Planilha do Sono em Dia' : 'Cópia de segurança do Sono em Dia'}${quando ? ` · criada em ${quando}` : ''} · ${(arq.size / 1024).toFixed(arq.size < 10240 ? 1 : 0)} KB</small></div></div>
+      ${d.total ? `<div class="imp-grade">
+        <div><small>Noites no arquivo</small><b>${d.total}</b></div>
+        <div><small>Período</small><b>${D.fmtData(d.inicio)}${d.inicio !== d.fim ? ` – ${D.fmtData(d.fim)}` : ''}</b></div>
+        <div><small>Sono médio</small><b>${D.fmtDur(d.media)}</b></div>
+        <div><small>Noites na meta</small><b>${Math.round((d.naMeta / d.total) * 100)}%</b></div>
+      </div>
+      <h3 class="imp-sub">Comparando com o que já está aqui (${pl(d.atuais, 'noite', 'noites')})</h3>
+      <ul class="imp-comp">
+        <li class="ok"><b>${d.novas.length}</b> ${d.novas.length === 1 ? 'noite nova' : 'noites novas'} <span>serão adicionadas</span></li>
+        <li><b>${d.iguais.length}</b> ${d.iguais.length === 1 ? 'já existe igual' : 'já existem iguais'} <span>nada muda</span></li>
+        <li class="${d.diferentes.length ? 'aviso' : ''}"><b>${d.diferentes.length}</b> ${d.diferentes.length === 1 ? 'tem a mesma data com horários diferentes' : 'têm a mesma data com horários diferentes'} <span>a versão do arquivo prevalece</span></li>
+      </ul>
+      ${listaDif ? `<details><summary>Ver diferenças</summary><ul>${listaDif}${d.diferentes.length > 5 ? `<li>e mais ${d.diferentes.length - 5}…</li>` : ''}</ul></details>` : ''}
+      ${d.demo ? `<p class="mini">${pl(d.demo, 'noite é', 'noites são')} de demonstração.</p>` : ''}` : '<p>O arquivo não tem nenhuma noite válida.</p>'}
+      ${extras.length ? `<h3 class="imp-sub">Também vem no arquivo</h3><ul class="imp-extras">${extras.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+      ${an.rejeitados.length ? `<p class="erro-txt">${an.rejeitados.length} ${an.rejeitados.length === 1 ? 'linha com problema será ignorada' : 'linhas com problema serão ignoradas'}.</p><details><summary>Ver quais</summary><ul>${an.rejeitados.slice(0, 50).map((x) => `<li>Item ${x.linha}${x.data ? ` (${esc(String(x.data))})` : ''}: ${esc(x.motivo)}</li>`).join('')}</ul></details>` : ''}
+      <div class="imp-escolha">
+        <p class="mini"><b>Juntar</b>: mantém suas ${d.atuais} noites e acrescenta as ${d.novas.length} novas${d.diferentes.length ? `, atualizando ${d.diferentes.length}` : ''}. Resultado: ${d.atuais + d.novas.length} noites.</p>
+        <p class="mini"><b>Substituir</b>: apaga o que está aqui e fica só com o arquivo. Resultado: ${d.total} noites${d.soEmAtual ? ` (${pl(d.soEmAtual, 'noite daqui será perdida', 'noites daqui serão perdidas')})` : ''}.</p>
+        <div class="linha-btn"><button class="btn btn-primario btn-peq" data-modo="mesclar"${d.total ? '' : ' disabled'}>Juntar com meus dados</button><button class="btn btn-fantasma btn-peq" data-modo="substituir"${d.total || extras.length ? '' : ' disabled'}>Substituir tudo</button><button class="btn btn-fantasma btn-peq" data-modo="cancelar">Cancelar</button></div>
+      </div></div>`;
     rel.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.modo === 'cancelar') { rel.innerHTML = ''; return; }
       if (b.dataset.modo === 'substituir' && !(await confirmar({ titulo: 'Substituir seus dados?', texto: 'As noites registradas, metas e dicas atuais serão trocadas pelas do arquivo. Se quiser, baixe uma cópia antes.', ok: 'Substituir', perigo: true }))) return;
       A.aplicarBackup(an, b.dataset.modo);
       (await import('../chatbot/motor.js')).recarregarHistorico();
-      aviso('Cópia restaurada com sucesso.'); render();
+      aviso(b.dataset.modo === 'mesclar' ? `Pronto: ${d.novas.length + d.diferentes.length} noites adicionadas ou atualizadas.` : 'Cópia restaurada com sucesso.'); render();
     }));
   }
   $('#importar-arq', el).addEventListener('change', (e) => { const arq = e.target.files[0]; e.target.value = ''; if (arq) processarArquivo(arq); });

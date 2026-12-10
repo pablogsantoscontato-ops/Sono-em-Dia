@@ -134,7 +134,7 @@ export function montar(el) {
       const c = cores();
       const chaves = ['muito-abaixo', 'abaixo', 'dentro', 'acima'];
       return {
-        tipo: 'bar', pontos: 4,
+        tipo: 'bar', categorias: true, registros: lista.length, pontos: 4,
         dados: { labels: ['Muito abaixo', 'Abaixo', 'Dentro', 'Acima'], datasets: [{ label: 'Noites', data: chaves.map((k) => d[k]), backgroundColor: chaves.map((k) => hexAlpha(corClasse(k), 0.85)), borderRadius: 8, maxBarThickness: 56 }] },
         opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.raw} ${ctx.raw === 1 ? 'noite' : 'noites'} (${Math.round((ctx.raw / lista.length) * 100)}%)` } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
         fallback: { colunas: ['Faixa', 'Noites'], linhas: chaves.map((k) => [C.ROTULO_CLASSE[k], d[k]]) },
