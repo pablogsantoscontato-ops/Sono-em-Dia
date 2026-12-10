@@ -428,3 +428,5 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 .grade-config { grid-auto-flow: row dense; }
 .grade-config #sec-backup { grid-column: 1 / -1; }
 #sec-backup .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }
+.filtros-linha { display: flex; gap: 10px; flex-wrap: wrap; }
+.filtros-linha .campo { flex: 1 1 160px; max-width: 260px; margin: 0; }

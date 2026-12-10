@@ -142,55 +142,59 @@ export function sequencia(meta = metaMin()) {
 }
 
 /* ---------- Agrupamento para gráficos (limita pontos) ---------- */
-/**
- * Até 31 dias → um ponto por dia; até ~6 meses → por semana; acima → por mês.
- * Usa datas reais do calendário (nada de "todo mês tem 30 dias").
- */
-export function agrupar(ini, fim) {
-  return memo(`agrupar:${ini}:${fim}`, () => {
-    const dias = D.diferencaDias(ini, fim) + 1;
-    const modo = dias <= 31 ? 'dia' : dias <= 200 ? 'semana' : 'mes';
-    const lista = noPeriodo(ini, fim);
-    const mapa = new Map(lista.map((r) => [r.dataDormir, r]));
-    const baldes = [];
-    const fechar = (bIni, bFim, rotulo) => {
-      const itens = [];
-      for (let d = bIni; d <= bFim; d = D.somarDias(d, 1)) if (mapa.has(d)) itens.push(mapa.get(d));
-      const rs = resumo(itens);
-      const h = mediaHorarios(itens);
-      baldes.push({ ini: bIni, fim: bFim, rotulo, n: itens.length, media: rs.media, total: rs.total, itens, dormir: h && h.dormir, acordar: h && h.acordar, sensacao: rs.mediaSensacao });
-    };
-    if (modo === 'dia') {
-      for (let d = ini; d <= fim; d = D.somarDias(d, 1)) fechar(d, d, D.fmtDataCurta(d));
-    } else if (modo === 'semana') {
-      for (let d = ini; d <= fim; d = D.somarDias(d, 7)) {
-        const f = D.somarDias(d, 6) > fim ? fim : D.somarDias(d, 6);
-        fechar(d, f, D.fmtDataCurta(d));
-      }
-    } else {
-      let d = ini;
-      while (d <= fim) {
-        const f = D.fimMes(d) > fim ? fim : D.fimMes(d);
-        const x = D.lerData(d);
-        fechar(d, f, `${D.MESES_CURTOS[x.m - 1]}/${String(x.a).slice(2)}`);
-        d = D.somarDias(f, 1);
-      }
-    }
-    return { modo, baldes, lista };
+/* ---------- Agrupamento adaptável (dia → semana → mês → ano) ----------
+   Funciona de uma semana até 30+ anos: cada registro é colocado no seu
+   "balde" com busca binária (uma passada só), então não trava.
+   Usa datas reais do calendário (nada de "todo mês tem 30 dias"). */
+export const MODOS_AGRUPAR = ['dia', 'semana', 'mes', 'ano'];
+export function escolherModo(ini, fim) {
+  const dias = D.diferencaDias(ini, fim) + 1;
+  if (dias <= 31) return 'dia';
+  if (dias <= 200) return 'semana';
+  if (dias <= 366 * 8) return 'mes';
+  return 'ano';
+}
+function montarBaldes(ini, fim, modo) {
+  const baldes = [];
+  let cur = ini, guarda = 0;
+  while (cur <= fim && guarda++ < 20000) {
+    const x = D.lerData(cur);
+    let bFim, rotulo;
+    if (modo === 'dia') { bFim = cur; rotulo = D.fmtDataCurta(cur); }
+    else if (modo === 'semana') { bFim = D.somarDias(cur, 6); rotulo = D.fmtDataCurta(cur); }
+    else if (modo === 'mes') { bFim = D.fimMes(cur); rotulo = `${D.MESES_CURTOS[x.m - 1]}/${String(x.a).slice(2)}`; }
+    else { bFim = D.paraISO(x.a, 12, 31); rotulo = String(x.a); }
+    if (bFim > fim) bFim = fim;
+    baldes.push({ ini: cur, fim: bFim, rotulo, itens: [] });
+    cur = D.somarDias(bFim, 1);
+  }
+  const lista = noPeriodo(ini, fim);
+  if (baldes.length) {
+    lista.forEach((r) => {
+      let lo = 0, hi = baldes.length - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (baldes[mid].ini <= r.dataDormir) lo = mid; else hi = mid - 1; }
+      baldes[lo].itens.push(r);
+    });
+  }
+  baldes.forEach((b) => {
+    const rs = resumo(b.itens);
+    const h = mediaHorarios(b.itens);
+    Object.assign(b, { n: b.itens.length, media: rs.media, total: rs.total, dormir: h && h.dormir, acordar: h && h.acordar, sensacao: rs.mediaSensacao });
   });
+  return { baldes, lista };
+}
+export function agrupar(ini, fim, modo = escolherModo(ini, fim)) {
+  if (!MODOS_AGRUPAR.includes(modo)) modo = escolherModo(ini, fim);
+  return memo(`agrupar:${ini}:${fim}:${modo}`, () => ({ modo, ...montarBaldes(ini, fim, modo) }));
 }
 
-/** Médias por semana (para o gráfico de evolução semanal). */
+/** Evolução da média: por semana; em períodos longos por mês e, acima de 8 anos, por ano. */
 export function semanas(ini, fim) {
   return memo(`semanas:${ini}:${fim}`, () => {
-    const out = [];
     const dias = D.diferencaDias(ini, fim) + 1;
-    const passo = dias > 400 ? 28 : 7; // períodos muito longos: blocos de 4 semanas
-    for (let d = ini; d <= fim; d = D.somarDias(d, passo)) {
-      const f = D.somarDias(d, passo - 1) > fim ? fim : D.somarDias(d, passo - 1);
-      const r = resumo(noPeriodo(d, f));
-      out.push({ ini: d, fim: f, rotulo: D.fmtDataCurta(d), media: r.media, n: r.n });
-    }
+    const modo = dias <= 400 ? 'semana' : dias <= 366 * 8 ? 'mes' : 'ano';
+    const out = montarBaldes(ini, fim, modo).baldes.map((b) => ({ ini: b.ini, fim: b.fim, rotulo: b.rotulo, media: b.media, n: b.n }));
+    out.modo = modo;
     return out;
   });
 }

@@ -73,8 +73,9 @@ export const AJUDA = [
     link: ['#dashboard', 'Abrir o Dashboard'] },
   { id: 'estatisticas', cat: 'estatisticas', t: 'Como usar os gráficos (Estatísticas)', intro: 'A página Estatísticas reúne cinco gráficos com filtro de período.',
     passos: [
-      'Escolha o período no topo: 7, 30 ou 90 dias, 6 meses, todo o período ou "Personalizado" (escolha as datas e toque em Aplicar).',
-      'Até 31 dias cada barra é uma noite; em períodos maiores o site junta por semana ou por mês para continuar leve e legível.',
+      'Escolha o período no topo: 7, 30 ou 90 dias, 6 meses, 1 ano, todo o período ou "Personalizado" (escolha as datas e toque em Aplicar — até 40 anos).',
+      'No modo Automático, até 31 dias cada barra é uma noite; em períodos maiores o site junta por semana, por mês e, acima de 8 anos, por ano. Funciona até com 30 anos de registros, sem travar.',
+      'Em "Agrupar" você pode escolher por dia, semana, mês ou ano. Se o período for longo demais para o modo escolhido, o site sobe um nível automaticamente.',
       'Com poucos registros os gráficos ficam menores e avisam que ainda há poucos dados — os valores continuam exatos.',
       'Toque ou passe o mouse em barras e pontos para ver os números.',
     ],
