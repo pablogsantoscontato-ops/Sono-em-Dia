@@ -1,14 +1,19 @@
 /* ==========================================================
    Camada de dados do Sono em Dia.
    Fonte principal: Supabase (PostgreSQL com RLS, um conjunto de dados por conta).
-   Os dados da conta ficam numa cópia em memória para as telas responderem na hora;
+   Estrutura de dados no modelo do Proficiency Study:
+   - cópia da conta no IndexedDB (servicos/cacheLocal.js) + leitura só do que mudou (cursor);
+   - exclusão marcada (apagado = true), para os outros aparelhos também removerem;
+   - preferências em chave → valor (tabela ajustes).
+   Os dados ficam numa cópia em memória para as telas responderem na hora;
    cada alteração é enviada ao servidor pela fila de sincronização (servicos/sincronizacao.js).
-   No navegador ficam só preferências técnicas (tema e animações) e a fila de envios pendentes.
    As funções públicas são as mesmas da versão anterior, então páginas e assistente não mudaram.
    ========================================================== */
 import { lerData, lerHora, dataValida, horaValida, duracaoMin, INAUGURACAO, INAUGURACAO_BR } from './datas.js';
 import * as B from './servicos/banco.js';
 import * as S from './servicos/sincronizacao.js';
+import * as Cache from './servicos/cacheLocal.js';
+import { mesclarMudancas, inicioLeitura } from './servicos/mesclar.js';
 
 export const PREFIXO = 'sonoemdia:';
 export const VERSAO_DADOS = 3;
@@ -16,7 +21,8 @@ const CHAVE_PREFS_LOCAIS = PREFIXO + 'prefs'; // lida também pelo script do ind
 
 export const METAS_PADRAO = { metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 };
 export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false };
-const LOCAIS = ['tema', 'animacoes'];
+const LOCAIS = ['tema', 'animacoes']; // também vão para a tabela ajustes (seguem a conta)
+const TEMAS = ['escuro', 'claro', 'sistema'], ANIMACOES = ['normais', 'reduzidas', 'desligadas'];
 
 const ouvintes = new Set();
 let revisao = 0;
@@ -42,14 +48,41 @@ function reindexar() {
 }
 
 /* ---------- Carregamento da conta ---------- */
-/** Lê tudo da conta no Supabase e aplica envios que ficaram pendentes neste aparelho. */
+/**
+ * Lê a cópia local (IndexedDB) e pede à conta só o que mudou depois dela.
+ * Sem cópia (primeira vez, outro aparelho, navegador sem IndexedDB) lê a conta inteira.
+ * Depois aplica os envios que ficaram pendentes neste aparelho.
+ */
+async function lerDaConta(aoProgresso, { tudo = false } = {}) {
+  const temCache = await Cache.abrir(usuario.id);
+  let local = { registros: [], cursor: null };
+  if (temCache && !tudo) local = await Cache.ler().catch(() => ({ registros: [], cursor: null }));
+  const desde = inicioLeitura(local.cursor);
+  const base = desde ? local.registros : [];
+  const mudancas = await B.lerMudancas(desde, aoProgresso);
+  const r = mesclarMudancas(base, mudancas, desde ? local.cursor : null);
+  if (temCache) {
+    const gravacao = desde ? { por: r.por, tirar: r.tirar, cursor: r.cursor } : { por: r.lista, cursor: r.cursor, limpar: true };
+    await Cache.gravar(gravacao).catch((e) => console.warn('[cópia local]', e));
+  }
+  return r.lista;
+}
+
+function aplicarAjustes(aj) {
+  const loc = lerPrefsLocais();
+  if (TEMAS.includes(aj.tema)) loc.tema = aj.tema;
+  if (ANIMACOES.includes(aj.animacoes)) loc.animacoes = aj.animacoes;
+  gravarPrefsLocais(loc);
+}
+
 export async function carregarDados(user, aoProgresso) {
   usuario = { id: user.id, email: user.email };
-  const [regs, perfil, msgs] = await Promise.all([B.lerRegistros(aoProgresso), B.lerPerfil(user.id), B.lerConversa()]);
+  const [regs, perfil, msgs, aj] = await Promise.all([lerDaConta(aoProgresso), B.lerPerfil(user.id), B.lerConversa(), B.lerAjustes()]);
   cacheRegistros = regs.filter((r) => validarRegistro(r).ok);
   metasAtual = { ...METAS_PADRAO, ...perfil.metas };
   prefsConta = { ...prefsConta, ...perfil.prefs };
   dicasAtual = perfil.dicas;
+  aplicarAjustes(aj);
   conversa = { mensagens: msgs, pendente: null };
   const pendentes = S.iniciarSync(user.id, { rejeitado: aoRejeitar });
   for (const op of pendentes) aplicarOperacaoLocal(op);
@@ -58,16 +91,29 @@ export async function carregarDados(user, aoProgresso) {
   notificar('tudo');
 }
 
-/** Recarrega do servidor (ex.: depois que o servidor recusou uma alteração). */
+/** Recarrega a conta inteira do servidor (ex.: depois que o servidor recusou uma alteração). */
 export async function recarregarDoServidor() {
   if (!usuario) return;
-  const [regs, perfil] = await Promise.all([B.lerRegistros(), B.lerPerfil(usuario.id)]);
+  const [regs, perfil] = await Promise.all([lerDaConta(null, { tudo: true }), B.lerPerfil(usuario.id)]);
   cacheRegistros = regs;
   metasAtual = { ...METAS_PADRAO, ...perfil.metas };
   prefsConta = { ...prefsConta, ...perfil.prefs };
   dicasAtual = perfil.dicas;
   reindexar();
   notificar('tudo');
+}
+
+/** Apaga a cópia local desta conta (ao sair do aparelho). */
+export async function limparCopiaLocal() {
+  if (usuario) await Cache.apagar(usuario.id);
+}
+
+/** Exclui a conta e tudo o que está nela. A sessão é encerrada depois. */
+export async function excluirConta() {
+  if (!usuario) return;
+  await B.excluirConta();
+  S.descartarFila();
+  await Cache.apagar(usuario.id);
 }
 
 function aplicarOperacaoLocal(op) {
@@ -80,6 +126,7 @@ function aplicarOperacaoLocal(op) {
     for (const k of ['nome', 'mascote', 'boasVindas']) if (k in d) prefsConta[k] = d[k];
     if (Array.isArray(d.dicas)) dicasAtual = d.dicas;
   } else if (op.tipo === 'conversa') conversa.mensagens = op.mensagens;
+  else if (op.tipo === 'ajuste') aplicarAjustes({ [op.nome]: op.valor });
 }
 
 let ouvinteRejeicao = null;
@@ -210,21 +257,28 @@ export function salvarMetas(m) {
 function lerPrefsLocais() {
   try { const o = JSON.parse(localStorage.getItem(CHAVE_PREFS_LOCAIS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
 }
+function gravarPrefsLocais(loc) {
+  try { localStorage.setItem(CHAVE_PREFS_LOCAIS, JSON.stringify({ tema: loc.tema, animacoes: loc.animacoes })); } catch { /* ignora */ }
+}
 export function prefs() {
   const loc = lerPrefsLocais();
   const out = { ...PREFS_PADRAO, ...prefsConta };
   LOCAIS.forEach((k) => { if (loc[k]) out[k] = loc[k]; });
   return out;
 }
-/** Tema e animações ficam neste aparelho; nome, mascote e boas-vindas vão para a conta. */
+/** Tema e animações: cópia neste aparelho (evita piscar ao abrir) + tabela ajustes.
+ *  Nome, mascote e boas-vindas vão para o perfil. */
 export function salvarPrefs(parcial) {
   const loc = lerPrefsLocais(), remoto = {};
   for (const [k, v] of Object.entries(parcial)) {
-    if (LOCAIS.includes(k)) loc[k] = v;
+    if (LOCAIS.includes(k)) {
+      if (loc[k] !== v && usuario && (TEMAS.includes(v) || ANIMACOES.includes(v))) S.salvarAjusteRemoto(k, v);
+      loc[k] = v;
+    }
     else if (k === 'nome') remoto.nome = prefsConta.nome = String(v || '').slice(0, 40);
     else if (k === 'mascote' || k === 'boasVindas') remoto[k] = prefsConta[k] = !!v;
   }
-  try { localStorage.setItem(CHAVE_PREFS_LOCAIS, JSON.stringify({ tema: loc.tema, animacoes: loc.animacoes })); } catch { /* ignora */ }
+  gravarPrefsLocais(loc);
   if (Object.keys(remoto).length && usuario) S.salvarPerfilRemoto(remoto);
   notificar('prefs');
   return prefs();

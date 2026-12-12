@@ -122,6 +122,8 @@ export function montar(el, params = {}) {
       <div class="card-cab"><h2>${icone('alerta')} Limpeza dos dados</h2></div>
       <p class="mini">Apaga da sua conta as noites registradas, metas, nome, dicas em prática e a conversa com o assistente. A conta continua existindo. Não pode ser desfeito: baixe uma cópia antes, se quiser guardar.</p>
       <button class="btn btn-perigo" id="apagar">${icone('lixo')} Apagar todos os dados</button>
+      <p class="mini">Excluir a conta remove também o e-mail e a senha. Para usar o Sono em Dia de novo, será preciso criar outra conta.</p>
+      <button class="btn btn-perigo" id="excluir-conta">${icone('lixo')} Excluir minha conta</button>
     </section>
 
     <section class="card entra">
@@ -130,7 +132,8 @@ export function montar(el, params = {}) {
         <li>Seus dados ficam na sua conta, num banco de dados protegido: só você consegue ler e alterar suas noites.</li>
         <li>Cada alteração aparece na hora e é enviada em seguida. O indicador de nuvem mostra quando tudo foi salvo.</li>
         <li>Sem internet, as alterações ficam guardadas neste aparelho e são enviadas quando a conexão voltar.</li>
-        <li>Neste aparelho ficam apenas o tema e a preferência de animações.</li>
+        <li>Neste aparelho fica uma cópia das suas noites, para o site abrir rápido. A cada visita, só o que mudou é baixado da conta. Ao sair da conta, a cópia é apagada.</li>
+        <li>Tema e animações seguem a sua conta em qualquer aparelho.</li>
         <li>Cálculos de data tratam anos bissextos e noites que passam da meia-noite.</li>
         <li>Os gráficos agrupam por dia, semana, mês ou ano conforme o período, sem alterar seus registros.</li>
       </ul>
@@ -249,5 +252,14 @@ export function montar(el, params = {}) {
     A.apagarTudo();
     const chat = await import('../chatbot/motor.js'); chat.limparHistorico();
     aviso('Todos os dados foram apagados.'); render();
+  });
+
+  $('#excluir-conta', el).addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: 'Excluir sua conta?', texto: 'A conta e tudo o que está nela (noites, metas, dicas e conversa) serão apagados do servidor. Essa ação não pode ser desfeita.', ok: 'Excluir conta', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Tem certeza?', texto: 'Última confirmação: sua conta será excluída permanentemente.', ok: 'Sim, excluir', perigo: true }))) return;
+    try { await A.excluirConta(); }
+    catch (e) { console.error(e); aviso(e.temporario ? 'Sem conexão com o servidor. Tente de novo.' : 'Não foi possível excluir a conta agora.', 'erro', 5000); return; }
+    await Auth.sair();
+    location.replace(location.pathname);
   });
 }

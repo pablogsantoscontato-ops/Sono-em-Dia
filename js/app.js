@@ -6,7 +6,7 @@ import '@fontsource-variable/instrument-sans';
 import { PAGINAS, lerRota, ir } from './rotas.js';
 import { icone, logo } from './icones.js';
 import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc, aviso, confirmar } from './ui.js';
-import { prefs, salvarPrefs, aoMudar, carregarDados, aoRecusarServidor, usuarioAtual } from './armazenamento.js';
+import { prefs, salvarPrefs, aoMudar, carregarDados, aoRecusarServidor, usuarioAtual, limparCopiaLocal } from './armazenamento.js';
 import { destruirTodos } from './graficos.js';
 import { configurado } from './config/ambiente.js';
 import * as Auth from './servicos/auth.js';
@@ -100,6 +100,7 @@ export async function sairDaConta() {
     Sync.descartarFila();
   }
   saindo = true;
+  await limparCopiaLocal(); // a cópia das noites neste aparelho sai junto com a sessão
   await Auth.sair();
   location.replace(location.pathname);
 }

@@ -62,6 +62,8 @@ export function salvarPerfilRemoto(parcial) {
   enfileirar({ chave: 'perfil', tipo: 'perfil', dados });
 }
 export const salvarConversaRemota = (mensagens) => enfileirar({ chave: 'conversa', tipo: 'conversa', mensagens });
+/** Preferência da tabela ajustes (chave → valor). */
+export const salvarAjusteRemoto = (chave, valor) => enfileirar({ chave: 'aj:' + chave, tipo: 'ajuste', nome: chave, valor });
 export function limparRegistrosRemoto() {
   for (const k of [...fila.keys()]) if (k.startsWith('reg:') || k === 'limpar') fila.delete(k);
   enfileirar({ chave: 'limpar', tipo: 'limpar' });
@@ -99,6 +101,7 @@ async function executar() {
         i++;
         await tentarOuRejeitar([op], () => (op.tipo === 'perfil' ? B.gravarPerfil(op.dados, userId)
           : op.tipo === 'conversa' ? B.gravarConversa(op.mensagens, userId)
+          : op.tipo === 'ajuste' ? B.gravarAjustes({ [op.nome]: op.valor }, userId)
           : B.excluirTodosRegistros(userId)));
       }
     }

@@ -21,7 +21,7 @@ Site para registrar, acompanhar e entender seu sono — com dashboard, estatíst
 
 ## Privacidade e dados
 
-Os dados ficam na **sua conta** (Supabase/Postgres), protegidos por Row Level Security: cada pessoa só consegue ler e alterar as próprias noites, metas e conversa. O navegador guarda apenas o tema, as animações e, se estiver sem internet, as alterações que ainda não foram enviadas. A cópia de segurança (.json) e a planilha (.csv) continuam disponíveis em Configurações.
+Os dados ficam na **sua conta** (Supabase/Postgres), protegidos por Row Level Security: cada pessoa só consegue ler e alterar as próprias noites, metas e conversa. O navegador guarda uma cópia das noites (IndexedDB) para abrir rápido: a cada visita só o que mudou é baixado da conta. Sem internet, as alterações ficam na fila e são enviadas quando a conexão voltar. Sair da conta apaga a cópia. A cópia de segurança (.json) e a planilha (.csv) continuam disponíveis em Configurações.
 
 > O Sono em Dia é uma ferramenta de acompanhamento pessoal e não substitui orientação médica.
 
@@ -40,6 +40,17 @@ JavaScript (módulos ES) com [Vite](https://vite.dev/), [Supabase](https://supab
 | `js/calculos.js`, `js/graficos.js` | Cálculos, agregação e desenho dos gráficos |
 | `js/paginas/`, `js/componentes/` | Páginas e componentes de interface |
 | `supabase/migrations/` | Esquema, RLS e gatilhos do banco |
+
+### Estrutura do banco (modelo do Proficiency Study)
+
+- `perfis`: um por conta (nome, metas, preferências). Criado no cadastro por gatilho.
+- `registros_sono`: uma noite por linha. Excluir só marca `apagado = true` (e limpa a observação), para os outros aparelhos também removerem. Uma noite por data, contando só as não apagadas.
+- `ajustes`: chave → valor JSON (tema, animações). Segue a conta em qualquer aparelho.
+- `conversas_assistente`: histórico do assistente.
+- `excluir_minha_conta()`: a pessoa exclui a própria conta e tudo o que está nela.
+- `limpar_registros_apagados()`: roda todo dia às 03:30 UTC pelo `pg_cron` e remove de vez noites apagadas há mais de 30 dias.
+- Leitura incremental: o app pede só as linhas com `atualizado_em` depois do último cursor (com 2 min de sobreposição), em páginas por `(atualizado_em, id)`. Cópia local com mais de 25 dias é relida por inteiro.
+- Tudo com RLS por `auth.uid()`.
 | `tests/` | Testes unitários (`unit/`) e de ponta a ponta (`e2e/`) |
 
 ## Configurar o Supabase
