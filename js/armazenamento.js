@@ -1,65 +1,106 @@
 /* ==========================================================
-   Armazenamento local (localStorage com prefixo próprio).
-   Camada isolada: no futuro pode ser trocada por um banco de dados
-   mantendo as mesmas funções públicas.
+   Camada de dados do Sono em Dia.
+   Fonte principal: Supabase (PostgreSQL com RLS, um conjunto de dados por conta).
+   Os dados da conta ficam numa cópia em memória para as telas responderem na hora;
+   cada alteração é enviada ao servidor pela fila de sincronização (servicos/sincronizacao.js).
+   No navegador ficam só preferências técnicas (tema e animações) e a fila de envios pendentes.
+   As funções públicas são as mesmas da versão anterior, então páginas e assistente não mudaram.
    ========================================================== */
 import { lerData, lerHora, dataValida, horaValida, duracaoMin, INAUGURACAO, INAUGURACAO_BR } from './datas.js';
+import * as B from './servicos/banco.js';
+import * as S from './servicos/sincronizacao.js';
 
 export const PREFIXO = 'sonoemdia:';
-export const VERSAO_DADOS = 2;
-const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat', dicas: 'dicas' };
+export const VERSAO_DADOS = 3;
+const CHAVE_PREFS_LOCAIS = PREFIXO + 'prefs'; // lida também pelo script do index.html (evita piscar o tema)
 
 export const METAS_PADRAO = { metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 };
 export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false };
+const LOCAIS = ['tema', 'animacoes'];
 
 const ouvintes = new Set();
 let revisao = 0;
-let cacheRegistros = null;
-
-function ler(chave, padrao) {
-  try {
-    const v = localStorage.getItem(PREFIXO + chave);
-    return v ? JSON.parse(v) : padrao;
-  } catch { return padrao; }
-}
-function gravar(chave, valor) {
-  try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); return true; }
-  catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
-}
-export function lerBruto(chave) { try { return localStorage.getItem(PREFIXO + chave); } catch { return null; } }
-export function gravarBruto(chave, txt) { localStorage.setItem(PREFIXO + chave, txt); }
-export function removerBruto(chave) { try { localStorage.removeItem(PREFIXO + chave); } catch { /* ignora */ } }
+let usuario = null;          // { id, email }
+let cacheRegistros = [];
+let indicePorData = new Map(), indicePorId = new Map();
+let metasAtual = { ...METAS_PADRAO };
+let prefsConta = { nome: '', mascote: true, boasVindas: false };
+let dicasAtual = [];
+let conversa = { mensagens: [], pendente: null };
+let carregado = false;
 
 export const getRevisao = () => revisao;
 export function aoMudar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); }
 function notificar(tipo) { revisao++; ouvintes.forEach((fn) => { try { fn(tipo); } catch (e) { console.error(e); } }); }
+export const usuarioAtual = () => usuario;
+export const dadosCarregados = () => carregado;
+
+function reindexar() {
+  cacheRegistros.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
+  indicePorData = new Map(cacheRegistros.map((r) => [r.dataDormir, r]));
+  indicePorId = new Map(cacheRegistros.map((r) => [r.id, r]));
+}
+
+/* ---------- Carregamento da conta ---------- */
+/** Lê tudo da conta no Supabase e aplica envios que ficaram pendentes neste aparelho. */
+export async function carregarDados(user, aoProgresso) {
+  usuario = { id: user.id, email: user.email };
+  const [regs, perfil, msgs] = await Promise.all([B.lerRegistros(aoProgresso), B.lerPerfil(user.id), B.lerConversa()]);
+  cacheRegistros = regs.filter((r) => validarRegistro(r).ok);
+  metasAtual = { ...METAS_PADRAO, ...perfil.metas };
+  prefsConta = { ...prefsConta, ...perfil.prefs };
+  dicasAtual = perfil.dicas;
+  conversa = { mensagens: msgs, pendente: null };
+  const pendentes = S.iniciarSync(user.id, { rejeitado: aoRejeitar });
+  for (const op of pendentes) aplicarOperacaoLocal(op);
+  reindexar();
+  carregado = true;
+  notificar('tudo');
+}
+
+/** Recarrega do servidor (ex.: depois que o servidor recusou uma alteração). */
+export async function recarregarDoServidor() {
+  if (!usuario) return;
+  const [regs, perfil] = await Promise.all([B.lerRegistros(), B.lerPerfil(usuario.id)]);
+  cacheRegistros = regs;
+  metasAtual = { ...METAS_PADRAO, ...perfil.metas };
+  prefsConta = { ...prefsConta, ...perfil.prefs };
+  dicasAtual = perfil.dicas;
+  reindexar();
+  notificar('tudo');
+}
+
+function aplicarOperacaoLocal(op) {
+  if (op.tipo === 'upsert') { cacheRegistros = cacheRegistros.filter((r) => r.id !== op.registro.id && r.dataDormir !== op.registro.dataDormir); cacheRegistros.push(op.registro); }
+  else if (op.tipo === 'delete') cacheRegistros = cacheRegistros.filter((r) => r.id !== op.id);
+  else if (op.tipo === 'limpar') cacheRegistros = [];
+  else if (op.tipo === 'perfil') {
+    const d = op.dados;
+    for (const k of Object.keys(METAS_PADRAO)) if (k in d) metasAtual[k] = d[k];
+    for (const k of ['nome', 'mascote', 'boasVindas']) if (k in d) prefsConta[k] = d[k];
+    if (Array.isArray(d.dicas)) dicasAtual = d.dicas;
+  } else if (op.tipo === 'conversa') conversa.mensagens = op.mensagens;
+}
+
+let ouvinteRejeicao = null;
+export function aoRecusarServidor(fn) { ouvinteRejeicao = fn; }
+function aoRejeitar(lote, erro) {
+  if (ouvinteRejeicao) ouvinteRejeicao(lote, erro);
+  recarregarDoServidor().catch((e) => console.error(e));
+}
 
 /* ---------- Registros ---------- */
-export function registros() {
-  if (!cacheRegistros) {
-    const lista = ler(CH.registros, []);
-    cacheRegistros = Array.isArray(lista) ? lista.filter((r) => validarRegistro(r).ok) : [];
-    // id repetido (ex.: cópia antiga): ganha um novo para editar/excluir não afetar outra noite
-    const vistos = new Set();
-    cacheRegistros.forEach((r) => { if (vistos.has(r.id)) r.id = novoId(); vistos.add(r.id); });
-    cacheRegistros.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
-  }
-  return cacheRegistros;
-}
-function salvarRegistros(lista) {
-  lista.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
-  cacheRegistros = lista;
-  const ok = gravar(CH.registros, lista);
-  notificar('registros');
-  return ok;
-}
-export const registroPorData = (iso) => registros().find((r) => r.dataDormir === iso) || null;
-export const registroPorId = (id) => registros().find((r) => r.id === id) || null;
+export function registros() { return cacheRegistros; }
+export const registroPorData = (iso) => indicePorData.get(iso) || null;
+export const registroPorId = (id) => indicePorId.get(id) || null;
 
-// Id único: horário + contador crescente + sorteio (o contador evita colisões ao criar muitos no mesmo milissegundo).
-let contadorId = 0;
-function novoId() { return 'r' + Date.now().toString(36) + (contadorId++ % 1679616).toString(36).padStart(4, '0') + Math.random().toString(36).slice(2, 6); }
-
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function novoId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 const numOuNull = (v, max) => {
   if (v === '' || v === null || v === undefined) return null;
   const n = Number(v);
@@ -93,7 +134,7 @@ export function validarRegistro(r) {
   return {
     ok: true, erros,
     registro: {
-      id: typeof r.id === 'string' && r.id ? r.id : novoId(),
+      id: typeof r.id === 'string' && UUID.test(r.id) ? r.id : novoId(),
       dataDormir: r.dataDormir, horaDormir: r.horaDormir, dataAcordar: r.dataAcordar, horaAcordar: r.horaAcordar,
       latencia, despertares, tempoAcordado, sensacao,
       obs: typeof r.obs === 'string' ? r.obs.slice(0, 500) : '',
@@ -104,91 +145,130 @@ export function validarRegistro(r) {
   };
 }
 
-/** Salva (cria ou edita). Impede duas noites na mesma data. */
+/** Salva (cria ou edita). Impede duas noites na mesma data. A tela atualiza na hora; o envio segue em segundo plano. */
 export function salvarRegistro(dados) {
   const v = validarRegistro(dados);
   if (!v.ok) return v;
-  const lista = registros().slice();
-  const dup = lista.find((x) => x.dataDormir === v.registro.dataDormir && x.id !== dados.id);
-  if (dup) return { ok: false, duplicado: dup, erros: ['Já existe um registro para a noite de ' + v.registro.dataDormir.split('-').reverse().join('/') + '.'] };
-  const i = lista.findIndex((x) => x.id === dados.id);
-  if (i >= 0) { v.registro.criadoEm = lista[i].criadoEm; lista[i] = v.registro; }
-  else lista.push(v.registro);
-  const ok = salvarRegistros(lista);
-  if (!ok) return { ok: false, erros: ['Não foi possível salvar: o armazenamento do navegador está cheio.'] };
-  return { ok: true, registro: v.registro, editado: i >= 0 };
+  const dup = indicePorData.get(v.registro.dataDormir);
+  if (dup && dup.id !== dados.id) return { ok: false, duplicado: dup, erros: ['Já existe um registro para a noite de ' + v.registro.dataDormir.split('-').reverse().join('/') + '.'] };
+  const anterior = dados.id ? indicePorId.get(dados.id) : null;
+  if (anterior) { v.registro.id = anterior.id; v.registro.criadoEm = anterior.criadoEm; }
+  cacheRegistros = cacheRegistros.filter((r) => r.id !== v.registro.id);
+  cacheRegistros.push(v.registro);
+  reindexar();
+  S.salvarRegistroRemoto(v.registro);
+  notificar('registros');
+  return { ok: true, registro: v.registro, editado: !!anterior };
 }
 
 export function excluirRegistro(id) {
-  const lista = registros().filter((r) => r.id !== id);
-  salvarRegistros(lista);
+  if (!indicePorId.has(id)) return;
+  cacheRegistros = cacheRegistros.filter((r) => r.id !== id);
+  reindexar();
+  S.excluirRegistroRemoto(id);
+  notificar('registros');
 }
 export function removerDemonstracao() {
-  const lista = registros().filter((r) => !r.demo);
-  const n = registros().length - lista.length;
-  salvarRegistros(lista);
-  return n;
+  const demo = cacheRegistros.filter((r) => r.demo);
+  cacheRegistros = cacheRegistros.filter((r) => !r.demo);
+  reindexar();
+  demo.forEach((r) => S.excluirRegistroRemoto(r.id));
+  notificar('registros');
+  return demo.length;
 }
-export const temDemonstracao = () => registros().some((r) => r.demo);
+export const temDemonstracao = () => cacheRegistros.some((r) => r.demo);
 
+/** Acrescenta várias noites de uma vez (ignora datas que já existem). Devolve quantas entraram. */
 export function adicionarVarios(lista) {
-  const atuais = registros().slice();
-  const datas = new Set(atuais.map((r) => r.dataDormir));
-  const ids = new Set(atuais.map((r) => r.id));
   let n = 0;
   for (const r of lista) {
-    if (datas.has(r.dataDormir)) continue;
-    const v = validarRegistro(r);
+    if (indicePorData.has(r.dataDormir)) continue;
+    const v = validarRegistro({ ...r, id: undefined });
     if (!v.ok) continue;
-    while (ids.has(v.registro.id)) v.registro.id = novoId();
-    ids.add(v.registro.id); atuais.push(v.registro); datas.add(r.dataDormir); n++;
+    cacheRegistros.push(v.registro); indicePorData.set(v.registro.dataDormir, v.registro);
+    S.salvarRegistroRemoto(v.registro); n++;
   }
-  // -1 = o navegador não conseguiu gravar (armazenamento cheio)
-  return salvarRegistros(atuais) ? n : -1;
+  reindexar();
+  notificar('registros');
+  return n;
 }
 
 /* ---------- Metas e preferências ---------- */
-export function metas() { return { ...METAS_PADRAO, ...ler(CH.metas, {}) }; }
+export function metas() { return { ...metasAtual }; }
 export function salvarMetas(m) {
   const meta = Number(m.metaHoras);
   if (!(meta >= 3 && meta <= 14)) return { ok: false, erro: 'A meta deve ficar entre 3 e 14 horas.' };
   if (!horaValida(m.horaDormir) || !horaValida(m.horaAcordar)) return { ok: false, erro: 'Horários inválidos.' };
   const lat = Number(m.latencia);
   if (!(lat >= 0 && lat <= 180)) return { ok: false, erro: 'O tempo para pegar no sono deve ficar entre 0 e 180 minutos.' };
-  gravar(CH.metas, { metaHoras: Math.round(meta * 4) / 4, horaDormir: m.horaDormir, horaAcordar: m.horaAcordar, latencia: Math.round(lat) });
+  metasAtual = { metaHoras: Math.round(meta * 4) / 4, horaDormir: m.horaDormir, horaAcordar: m.horaAcordar, latencia: Math.round(lat) };
+  S.salvarPerfilRemoto({ ...metasAtual });
   notificar('metas');
   return { ok: true };
 }
-export function prefs() { return { ...PREFS_PADRAO, ...ler(CH.prefs, {}) }; }
+
+function lerPrefsLocais() {
+  try { const o = JSON.parse(localStorage.getItem(CHAVE_PREFS_LOCAIS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+}
+export function prefs() {
+  const loc = lerPrefsLocais();
+  const out = { ...PREFS_PADRAO, ...prefsConta };
+  LOCAIS.forEach((k) => { if (loc[k]) out[k] = loc[k]; });
+  return out;
+}
+/** Tema e animações ficam neste aparelho; nome, mascote e boas-vindas vão para a conta. */
 export function salvarPrefs(parcial) {
-  const p = { ...prefs(), ...parcial };
-  p.nome = String(p.nome || '').slice(0, 40);
-  gravar(CH.prefs, p);
+  const loc = lerPrefsLocais(), remoto = {};
+  for (const [k, v] of Object.entries(parcial)) {
+    if (LOCAIS.includes(k)) loc[k] = v;
+    else if (k === 'nome') remoto.nome = prefsConta.nome = String(v || '').slice(0, 40);
+    else if (k === 'mascote' || k === 'boasVindas') remoto[k] = prefsConta[k] = !!v;
+  }
+  try { localStorage.setItem(CHAVE_PREFS_LOCAIS, JSON.stringify({ tema: loc.tema, animacoes: loc.animacoes })); } catch { /* ignora */ }
+  if (Object.keys(remoto).length && usuario) S.salvarPerfilRemoto(remoto);
   notificar('prefs');
-  return p;
+  return prefs();
 }
 
-/* ---------- Backup ---------- */
 /* ---------- Dicas marcadas como "Vou praticar" ---------- */
-export function dicasPraticando() { const l = ler(CH.dicas, []); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; }
+export function dicasPraticando() { return dicasAtual.filter((x) => typeof x === 'string'); }
 export function alternarDicaPraticando(id) {
   const l = dicasPraticando(); const i = l.indexOf(id);
   if (i >= 0) l.splice(i, 1); else l.push(id);
-  gravar(CH.dicas, l); notificar('dicas');
+  dicasAtual = l;
+  S.salvarPerfilRemoto({ dicas: l });
+  notificar('dicas');
   return i < 0;
+}
+
+/* ---------- Conversa do assistente ----------
+   O motor do chat usa lerBruto/gravarBruto('chat'); aqui isso vira a conversa da conta. */
+export function lerBruto(chave) {
+  if (chave !== 'chat') return null;
+  return JSON.stringify({ mensagens: conversa.mensagens, pendente: conversa.pendente });
+}
+export function gravarBruto(chave, txt) {
+  if (chave !== 'chat') return;
+  const o = JSON.parse(txt);
+  const msgs = Array.isArray(o.mensagens) ? o.mensagens : [];
+  const mudou = JSON.stringify(msgs) !== JSON.stringify(conversa.mensagens);
+  conversa = { mensagens: msgs, pendente: o.pendente || null };
+  if (mudou && usuario) S.salvarConversaRemota(msgs);
+}
+export function removerBruto(chave) {
+  if (chave !== 'chat') return;
+  conversa = { mensagens: [], pendente: null };
+  if (usuario) S.salvarConversaRemota([]);
 }
 
 /* ---------- Backup ---------- */
 export function exportarBackup() {
-  let chat = null;
-  try { chat = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { chat = null; }
   return {
     app: 'Sono em Dia', versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
     registros: registros(), metas: metas(), prefs: prefs(), dicas: dicasPraticando(),
-    chat: chat && Array.isArray(chat.mensagens) ? { mensagens: chat.mensagens } : null,
+    chat: conversa.mensagens.length ? { mensagens: conversa.mensagens } : null,
   };
 }
-
 /** Planilha CSV (abre no Excel / Google Planilhas). Separador ";" e BOM para acentos. */
 export function exportarCSV(calcular) {
   const cab = ['Noite (data)', 'Dormiu às', 'Data ao acordar', 'Acordou às', 'Min. para pegar no sono', 'Despertares', 'Min. acordado à noite', 'Sensação (1-5)', 'Horas na cama', 'Horas de sono', 'Observação'];
@@ -219,60 +299,61 @@ export function analisarBackup(obj) {
 }
 
 export function aplicarBackup(analise, modo = 'mesclar') {
-  let lista;
-  if (modo === 'substituir') lista = analise.validos.slice();
-  else {
-    const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
-    analise.validos.forEach((r) => mapa.set(r.dataDormir, r));
-    lista = [...mapa.values()];
+  if (modo === 'substituir') {
+    cacheRegistros = [];
+    S.limparRegistrosRemoto();
   }
+  const porData = new Map(cacheRegistros.map((r) => [r.dataDormir, r]));
+  for (const r of analise.validos) {
+    const ex = porData.get(r.dataDormir);
+    const novo = { ...r, id: ex ? ex.id : (UUID.test(r.id) && !indicePorId.has(r.id) ? r.id : novoId()) };
+    porData.set(r.dataDormir, novo);
+    S.salvarRegistroRemoto(novo);
+  }
+  cacheRegistros = [...porData.values()];
+  reindexar();
   if (analise.metas && typeof analise.metas === 'object') {
     const m = { ...METAS_PADRAO, ...analise.metas };
     if (lerHora(m.horaDormir) !== null) salvarMetas(m);
   }
   if (analise.prefs && typeof analise.prefs === 'object') {
-    const p = analise.prefs, atual = prefs(), novo = {};
+    const p = analise.prefs, novo = { boasVindas: true };
     if (typeof p.nome === 'string') novo.nome = p.nome.slice(0, 40);
     if (['escuro', 'claro', 'sistema'].includes(p.tema)) novo.tema = p.tema;
     if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
     if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
-    gravar(CH.prefs, { ...atual, ...novo, boasVindas: true });
+    salvarPrefs(novo);
   }
   if (Array.isArray(analise.dicas)) {
     const set = new Set(modo === 'substituir' ? [] : dicasPraticando());
     analise.dicas.filter((x) => typeof x === 'string' && x.length < 40).forEach((x) => set.add(x));
-    gravar(CH.dicas, [...set]);
+    dicasAtual = [...set];
+    S.salvarPerfilRemoto({ dicas: dicasAtual });
   }
   if (analise.chat && Array.isArray(analise.chat.mensagens)) {
-    let atual = null;
-    try { atual = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { atual = null; }
-    const vazio = !atual || !Array.isArray(atual.mensagens) || !atual.mensagens.length;
+    const vazio = !conversa.mensagens.length;
     if (modo === 'substituir' || vazio) {
       const msgs = analise.chat.mensagens.filter((m) => m && typeof m.texto === 'string' && (m.de === 'user' || m.de === 'bot'))
         .slice(-100).map((m) => ({ id: String(m.id || '').slice(0, 30) || 'm' + Math.random().toString(36).slice(2), de: m.de, texto: m.texto.slice(0, 800), t: Number(m.t) || Date.now(), ...(Array.isArray(m.botoes) ? { botoes: m.botoes.slice(0, 8), usado: true } : {}) }));
-      gravar(CH.chat, { mensagens: msgs, pendente: null });
+      conversa = { mensagens: msgs, pendente: null };
+      S.salvarConversaRemota(msgs);
     }
   }
-  const ok = salvarRegistros(lista);
   notificar('tudo');
-  return ok;
+  return true;
 }
 
+/** Apaga os dados da conta (noites, metas, nome, dicas e conversa). A conta continua existindo. */
 export function apagarTudo() {
-  Object.values(CH).forEach((c) => removerBruto(c));
-  cacheRegistros = null;
+  cacheRegistros = []; reindexar();
+  S.limparRegistrosRemoto();
+  metasAtual = { ...METAS_PADRAO };
+  prefsConta = { nome: '', mascote: true, boasVindas: true };
+  dicasAtual = [];
+  S.salvarPerfilRemoto({ ...METAS_PADRAO, nome: '', mascote: true, boasVindas: true, dicas: [] });
+  conversa = { mensagens: [], pendente: null };
+  S.salvarConversaRemota([]);
   notificar('tudo');
-}
-
-export function usoArmazenamento() {
-  let bytes = 0;
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIXO)) bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
-    }
-  } catch { /* ignora */ }
-  return bytes;
 }
 
 export { lerData };

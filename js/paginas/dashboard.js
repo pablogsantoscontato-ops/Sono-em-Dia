@@ -6,6 +6,7 @@ import { icone } from '../icones.js';
 import { esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio } from '../ui.js';
 import { cardRegistroRapido, noitePassadaRegistrada } from '../registroRapido.js';
 import { graficoSobDemanda, cores, gradienteArea, corClasse, htmlVazio, hexAlpha } from '../graficos.js';
+import { faixaNoiteHTML } from '../componentes/faixaNoite.js';
 
 function saudacao() {
   const h = new Date().getHours();
@@ -26,7 +27,7 @@ function mensagemDinamica(ind) {
 }
 
 function cardIndicador({ ic, titulo, valor, unidade = '', desc, spark = '', id, extra = '' }) {
-  return `<article class="tile card-ind entra" ${id ? `id="${id}"` : ''}>
+  return `<article class="tile card-ind" ${id ? `id="${id}"` : ''}>
     <div class="tile-cab"><span class="tile-ic">${icone(ic)}</span><span>${titulo}</span>${extra}</div>
     <div class="tile-valor">${valor}${unidade ? `<small>${unidade}</small>` : ''}</div>
     <div class="tile-desc">${desc}</div>${spark}</article>`;
@@ -69,30 +70,32 @@ export function montar(el) {
   </section>
   ${temDemonstracao() ? `<div class="faixa-demo entra">${icone('sobre')} Você está vendo <b>dados de demonstração</b>. <a href="#config">Remover em Configurações</a></div>` : ''}
 
-  <section class="heroi card entra">
-    <div class="heroi-anel">
-      ${anel({ pct: pctUltima, tam: 168, esp: 14, cls: 'anel-heroi', conteudo: u ? `<b class="anel-num" data-n="${pctUltima}">0</b><span class="anel-pct">%</span><small>da meta</small>` : '<small>sem<br>registros</small>' })}
-    </div>
-    <div class="heroi-info">
-      <span class="heroi-rot">Última noite registrada${u ? ' · ' + esc(D.fmtDataMedia(u.dataDormir)) : ''}</span>
-      ${u ? `<div class="heroi-nums">
-          <div><b class="grande">${D.fmtDur(ef)}</b><span>Dormindo (estimado) ${C.semDescontos(u) ? '<i class="pilula amarelo" title="Sem tempo para adormecer ou acordado informado">sem descontos</i>' : ''}</span></div>
-          <div><b class="grande sec">${D.fmtDur(C.naCama(u))}</b><span>Na cama</span></div>
+  <section class="heroi card entra" aria-labelledby="heroi-tit">
+    ${u ? `<div class="heroi-topo">
+        <div>
+          <h2 class="heroi-rot" id="heroi-tit">Última noite registrada, ${esc(D.fmtDataMedia(u.dataDormir))}</h2>
+          <p class="heroi-dur"><b>${D.fmtDur(ef)}</b> <span>de sono estimado</span></p>
+          <p class="heroi-sub">${D.fmtDur(C.naCama(u))} na cama${C.semDescontos(u) ? ' · <span class="pilula amarelo" title="Tempo para adormecer e tempo acordado não foram informados">sem descontos</span>' : ''}</p>
         </div>
-        <div class="faixa-horas">
-          <div><small>Deitou</small><b>${u.horaDormir}</b></div>
-          <div><small>Adormeceu</small><b>${u.latencia !== null ? D.somarMinutos(u.dataDormir, u.horaDormir, u.latencia).hora : '—'}</b></div>
-          <div><small>Acordou</small><b>${u.horaAcordar}</b></div>
-          <div><small>Sensação</small><b>${esc(C.rotuloSensacao(u.sensacao))}</b></div>
-        </div>` : vazio({ icone: 'cama', titulo: 'Nenhuma noite registrada ainda', texto: 'Seu painel ganha vida assim que você registrar a primeira noite.', acao: '<a class="btn btn-primario" href="#registrar?novo=1">Registrar agora</a>' })}
-    </div>
+        <div class="heroi-meta"><span class="heroi-pct cl-${C.classificar(ef, ind.meta)}"><b class="anel-num" data-n="${pctUltima}">${pctUltima}</b>%</span><small>da meta de ${D.fmtDur(ind.meta, true)}</small></div>
+      </div>
+      ${faixaNoiteHTML({ dormir: u.horaDormir, acordar: u.horaAcordar, metaDormir: m.horaDormir, metaAcordar: m.horaAcordar, rotulo: `Dormiu das ${u.horaDormir} às ${u.horaAcordar}. Janela da meta: ${m.horaDormir} às ${m.horaAcordar}.` })}
+      <dl class="faixa-horas">
+        <div><dt>Deitou</dt><dd>${u.horaDormir}</dd></div>
+        <div><dt>Adormeceu</dt><dd>${u.latencia !== null ? D.somarMinutos(u.dataDormir, u.horaDormir, u.latencia).hora : '—'}</dd></div>
+        <div><dt>Acordou</dt><dd>${u.horaAcordar}</dd></div>
+        <div><dt>Sensação</dt><dd>${esc(C.rotuloSensacao(u.sensacao))}</dd></div>
+      </dl>
+      <p class="faixa-legenda"><span class="fl-sono"></span>Seu sono <span class="fl-meta"></span>Janela da meta (${m.horaDormir} às ${m.horaAcordar})</p>` : `<h2 class="sr" id="heroi-tit">Última noite</h2>${vazio({ icone: 'cama', titulo: 'Nenhuma noite registrada ainda', texto: 'Registre a primeira noite e o Início passa a mostrar sua faixa de sono, médias e regularidade.', acao: '<a class="btn btn-primario" href="#registrar?novo=1">Registrar primeira noite</a>' })}`}
   </section>
 
-  <section class="grade grade-ind">
+  <section class="card painel-ind entra" aria-labelledby="ind-tit">
+  <h2 class="sr" id="ind-tit">Indicadores</h2>
+  <div class="grade grade-ind">
     ${cardIndicador({ ic: 'lua', titulo: 'Sono da última noite', valor: u ? D.fmtDur(ef, true) : '—', desc: u ? `${D.fmtData(u.dataDormir)} · ${C.ROTULO_CLASSE[C.classificar(ef)].toLowerCase()}` : 'Sem registros', spark: sparkline(serie7) })}
     ${cardIndicador({ ic: 'estatisticas', titulo: 'Média semanal', valor: sem.media !== null ? D.fmtDur(sem.media, true) : '—', desc: sem.n ? `Últimos 7 dias · ${sem.n} ${sem.n === 1 ? 'noite' : 'noites'}` : 'Sem registros neste período', spark: sparkline(serie7, { cor: 'var(--azul)' }) })}
     ${cardIndicador({ ic: 'metas', titulo: 'Meta diária', valor: D.fmtDur(ind.meta, true), desc: `Deitar ${m.horaDormir} · acordar ${m.horaAcordar}`, extra: '<a class="tile-link" href="#metas" aria-label="Editar metas">' + icone('editar') + '</a>' })}
-    <article class="tile card-ind entra">
+    <article class="tile card-ind">
       <div class="tile-cab"><span class="tile-ic">${icone('subir')}</span><span>Progresso semanal</span></div>
       <div class="tile-valor"><span class="conta" data-n="${ind.progresso ?? ''}">${ind.progresso ?? '—'}</span>${ind.progresso !== null ? '<small>%</small>' : ''}</div>
       <div class="barra"><div class="barra-valor" data-alvo="${ind.progresso ?? 0}"></div></div>
@@ -102,7 +105,7 @@ export function montar(el) {
     ${cardIndicador({ ic: ev !== null && ev < 0 ? 'descer' : 'subir', titulo: 'Evolução', valor: evTxt, desc: ev === null ? 'Dados insuficientes para comparar' : `vs. semana anterior (${D.fmtDur(ind.semanaAnterior.media, true)})`, spark: sparkline(serie14, { cor: ev !== null && ev < 0 ? 'var(--amarelo)' : 'var(--verde)' }), extra: ev !== null ? `<span class="pilula ${ev >= 0 ? 'verde' : 'amarelo'}" style="margin-left:auto">${ev >= 0 ? 'melhorou' : 'caiu'}</span>` : '' })}
     ${cardIndicador({ ic: 'zzz', titulo: 'Total da semana', valor: sem.n ? D.fmtDur(sem.total, true) : '—', desc: sem.n ? `${sem.n} ${sem.n === 1 ? 'noite registrada' : 'noites registradas'}` : 'Sem registros neste período' })}
     ${cardIndicador({ ic: 'calendario', titulo: 'Total do mês', valor: mes.n ? D.fmtDur(mes.total, true) : '—', desc: mes.n ? `${mes.n} ${mes.n === 1 ? 'noite registrada' : 'noites registradas'} em ${D.NOMES_MESES[mes.m - 1]} (${mes.dias} dias)` : 'Sem registros neste período' })}
-  </section>
+  </div></section>
 
   <section class="grade grade-dash">
     <article class="card entra">
@@ -124,7 +127,7 @@ export function montar(el) {
     const e = C.efetivo(r), cl = C.classificar(e);
     return `<li><a href="#registrar?id=${r.id}" class="rec-item">
       <span class="rec-dia"><b>${D.lerData(r.dataDormir).d}</b><small>${D.MESES_CURTOS[D.lerData(r.dataDormir).m - 1]}</small></span>
-      <span class="rec-info"><b>${D.fmtDur(e)}</b><small>${r.horaDormir} → ${r.horaAcordar}${r.demo ? ' · demo' : ''}</small></span>
+      <span class="rec-info"><b>${D.fmtDur(e)}</b><small>${r.horaDormir} às ${r.horaAcordar}${r.demo ? ' · demonstração' : ''}</small>${faixaNoiteHTML({ dormir: r.horaDormir, acordar: r.horaAcordar, metaDormir: m.horaDormir, metaAcordar: m.horaAcordar, compacta: true })}</span>
       <span class="pilula ${cl === 'dentro' || cl === 'acima' ? 'verde' : cl === 'abaixo' ? 'amarelo' : 'vermelho'}">${C.ROTULO_CLASSE[cl].replace(' da meta', '')}</span>
     </a></li>`;
   }).join('')}</ul>` : '<p class="mini">Nenhum registro ainda.</p>';

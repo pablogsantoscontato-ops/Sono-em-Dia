@@ -1,11 +1,18 @@
 /* ==========================================================
    Sono em Dia — inicialização, navegação e casca do aplicativo.
    ========================================================== */
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/instrument-sans';
 import { PAGINAS, lerRota, ir } from './rotas.js';
 import { icone, logo } from './icones.js';
-import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc } from './ui.js';
-import { prefs, salvarPrefs, aoMudar } from './armazenamento.js';
+import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc, aviso, confirmar } from './ui.js';
+import { prefs, salvarPrefs, aoMudar, carregarDados, aoRecusarServidor, usuarioAtual } from './armazenamento.js';
 import { destruirTodos } from './graficos.js';
+import { configurado } from './config/ambiente.js';
+import * as Auth from './servicos/auth.js';
+import * as Sync from './servicos/sincronizacao.js';
+import { mostrarAuth, esconderAuth } from './auth/telaAuth.js';
+import { montarStatusSync } from './componentes/statusSync.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
 
@@ -71,9 +78,32 @@ function alternarTema() {
 /* ---------- Saudação no rodapé da sidebar ---------- */
 function rodapeSidebar() {
   const p = prefs();
-  $('#sidebar-rodape').innerHTML = `<div class="rodape-user"><span class="avatar">${p.nome ? esc(p.nome[0].toUpperCase()) : icone('usuario')}</span>
-    <div><b>${p.nome ? esc(p.nome) : 'Visitante'}</b><small>Dados salvos neste navegador</small></div></div>`;
+  const u = usuarioAtual() || {};
+  const nome = p.nome || (u.email || '').split('@')[0];
+  $('#sidebar-rodape').innerHTML = `<a class="rodape-user" href="#config?secao=conta" title="Abrir sua conta">
+      <span class="avatar">${nome ? esc(nome[0].toUpperCase()) : icone('usuario')}</span>
+      <span class="rodape-txt"><b>${esc(nome || 'Sua conta')}</b><small>${esc(u.email || '')}</small></span></a>
+    <div class="rodape-linha"><span id="sync-pc"></span>
+      <button type="button" class="btn-icone btn-sair" id="sair-pc" aria-label="Sair da conta" title="Sair da conta">${icone('sair')}</button></div>`;
+  $('#sair-pc').addEventListener('click', sairDaConta);
+  if (pararSyncPc) pararSyncPc();
+  pararSyncPc = montarStatusSync($('#sync-pc'));
 }
+let pararSyncPc = null;
+
+/** Sai da conta neste aparelho, garantindo antes que nada fique sem enviar. */
+export async function sairDaConta() {
+  if (Sync.temPendencias()) {
+    aviso('Enviando suas últimas alterações…', 'info', 2000);
+    const ok = await Sync.esvaziar();
+    if (!ok && !(await confirmar({ titulo: 'Sair sem enviar tudo?', texto: 'Algumas alterações ainda não chegaram ao servidor, provavelmente por falta de internet. Se sair agora, elas serão perdidas.', ok: 'Sair mesmo assim', cancelar: 'Continuar conectado', perigo: true }))) return;
+    Sync.descartarFila();
+  }
+  saindo = true;
+  await Auth.sair();
+  location.replace(location.pathname);
+}
+let saindo = false;
 
 /* ---------- Roteamento ---------- */
 async function navegar() {
@@ -101,7 +131,7 @@ async function navegar() {
   try { mod = await import(`./paginas/${id}.js`); }
   catch (e) {
     console.error(e);
-    main.innerHTML = '<div class="pagina"><div class="card"><h2>Não foi possível abrir esta página.</h2><p>Recarregue o site e tente novamente.</p></div></div>';
+    main.innerHTML = '<div class="pagina"><div class="card"><h2>Esta página não abriu</h2><p>Verifique sua internet e recarregue o site.</p></div></div>';
     return;
   }
   if (meu !== navegando) return;
@@ -115,7 +145,7 @@ async function navegar() {
   try { await mod.montar(raiz, params); }
   catch (e) {
     console.error(e);
-    raiz.innerHTML = '<div class="card"><h2>Ops, algo deu errado nesta página.</h2><p>O restante do site continua funcionando. Tente recarregar.</p></div>';
+    raiz.innerHTML = '<div class="card"><h2>Esta página não abriu</h2><p>O restante do site continua funcionando. Recarregue a página para tentar de novo.</p></div>';
   }
   escalonar(raiz);
   if (mudouPagina) {
@@ -142,8 +172,9 @@ function atalhos(e) {
   }
 }
 
-/* ---------- Início ---------- */
-function iniciar() {
+/* ---------- Início do aplicativo (depois do login e da leitura dos dados) ---------- */
+function iniciarApp() {
+  document.body.classList.remove('modo-auth');
   aplicarPreferenciasVisuais();
   $('#logo-pc').innerHTML = logo(36);
   $('#logo-movel').innerHTML = logo(34);
@@ -174,17 +205,95 @@ function iniciar() {
       if (temaAntes !== document.documentElement.dataset.tema) navegar(); // redesenha gráficos com as cores do tema
     }
   });
-  /* Alterações feitas em outra aba do mesmo navegador */
-  window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('sonoemdia:')) location.reload(); });
+  /* Tema trocado em outra aba do mesmo navegador */
+  window.addEventListener('storage', (e) => { if (e.key === 'sonoemdia:prefs') { aplicarPreferenciasVisuais(); rotuloTema(); } });
+  /* Servidor recusou uma alteração: os dados foram relidos da conta. */
+  aoRecusarServidor(() => aviso('O servidor não aceitou uma alteração. Recarregamos seus dados da conta.', 'erro', 5000));
+  /* Fechar a aba com envios pendentes: o navegador pergunta (a fila também fica guardada no aparelho). */
+  window.addEventListener('beforeunload', (e) => { if (!saindo && Sync.temPendencias() && navigator.onLine) { e.preventDefault(); e.returnValue = ''; } });
+  montarStatusSync($('#sync-movel'), { compacto: true });
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (prefs().tema === 'sistema') { aplicarPreferenciasVisuais(); rotuloTema(); navegar(); } });
 
   iniciarMascote();
-  navegar().finally(() => {
-    const c = $('#carregando');
-    c.classList.add('saindo');
-    setTimeout(() => c.remove(), 450);
+  return navegar().finally(() => {
+    esconderCarregando();
+    preCarregarPaginas();
     if (deveMostrarBoasVindas()) setTimeout(abrirBoasVindas, 350);
   });
 }
 
-iniciar();
+/* Depois que o Início aparece, baixa as demais páginas em segundo plano:
+   assim o site continua navegável mesmo se a internet cair depois. */
+function preCarregarPaginas() {
+  const ocioso = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
+  ocioso(() => {
+    PAGINAS.forEach((p) => import(`./paginas/${p.id}.js`).catch(() => {}));
+    import('./graficos.js').then((g) => g.carregarChart()).catch(() => {});
+    import('./chatbot/chat-ui.js').catch(() => {});
+  });
+}
+
+/* ---------- Tela de carregamento ---------- */
+function esconderCarregando() {
+  const c = $('#carregando');
+  if (!c) return;
+  c.classList.add('saindo');
+  setTimeout(() => c.remove(), 450);
+}
+function textoCarregando(txt) {
+  const t = $('#carregando-txt');
+  if (t) t.textContent = txt;
+}
+
+/* ---------- Sessão: proteção de rotas ---------- */
+let appIniciado = false;
+async function entrarNoApp(sessao, mensagem = '') {
+  if (appIniciado) return;
+  esconderAuth();
+  if (!$('#carregando')) document.body.insertAdjacentHTML('beforeend', '<div id="carregando" class="carregando"><p id="carregando-txt" role="status"></p></div>');
+  $('#carregando').classList.remove('saindo');
+  textoCarregando('Carregando suas noites…');
+  try {
+    await carregarDados(sessao.user, (feito, total) => textoCarregando(`Carregando suas noites… ${Math.round((feito / total) * 100)}%`));
+  } catch (e) {
+    console.error(e);
+    $('#carregando').innerHTML = `<div class="carregando-erro" role="alert"><h1>Não foi possível carregar seus dados</h1>
+      <p>${e.temporario ? 'Sem resposta do servidor. Verifique sua internet e tente de novo.' : 'O servidor recusou a leitura. Tente entrar novamente.'}</p>
+      <div class="linha-btn"><button class="btn btn-primario" id="tentar">Tentar de novo</button><button class="btn btn-fantasma" id="sair-erro">Sair da conta</button></div></div>`;
+    $('#tentar').onclick = () => location.reload();
+    $('#sair-erro').onclick = async () => { await Auth.sair(); location.replace(location.pathname); };
+    return;
+  }
+  appIniciado = true;
+  await iniciarApp();
+  if (mensagem) aviso(mensagem);
+}
+
+async function inicializar() {
+  aplicarPreferenciasVisuais();
+  if (!configurado) {
+    $('#carregando').innerHTML = `<div class="carregando-erro" role="alert"><h1>Configuração incompleta</h1>
+      <p>Defina <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (veja o arquivo <code>.env.example</code>).</p></div>`;
+    return;
+  }
+  const erroUrl = Auth.erroNaUrl();
+  const recuperacao = Auth.veioDeRecuperacao();
+  const confirmacao = Auth.veioDeConfirmacao();
+  let modoRecuperacao = recuperacao;
+  Auth.aoMudarSessao((evento) => {
+    if (evento === 'PASSWORD_RECOVERY' && !appIniciado) { modoRecuperacao = true; esconderCarregando(); mostrarAuth({ tela: 'novaSenha', onEntrar: entrarNoApp }); }
+    if (evento === 'SIGNED_OUT' && appIniciado && !saindo) location.replace(location.pathname); // sessão encerrada em outra aba
+  });
+  const sessao = await Auth.sessaoAtual(); // também conclui links de e-mail (?code=)
+  Auth.limparUrl();
+  if (sessao && modoRecuperacao) { esconderCarregando(); mostrarAuth({ tela: 'novaSenha', onEntrar: entrarNoApp }); return; }
+  if (!sessao) {
+    esconderCarregando();
+    const aviso = erroUrl || (recuperacao ? 'Este link de recuperação já foi usado ou expirou. Peça um novo.' : confirmacao ? 'E-mail confirmado. Entre com seu e-mail e senha.' : '');
+    mostrarAuth({ tela: recuperacao ? 'esqueci' : 'entrar', aviso, avisoTipo: confirmacao && !erroUrl ? 'ok' : 'erro', onEntrar: entrarNoApp });
+    return;
+  }
+  await entrarNoApp(sessao, confirmacao ? 'E-mail confirmado. Boas-vindas ao Sono em Dia!' : '');
+}
+
+inicializar();

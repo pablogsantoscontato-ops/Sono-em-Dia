@@ -41,8 +41,16 @@ export function classificar(min, meta = metaMin()) {
 export const ROTULO_CLASSE = { 'muito-abaixo': 'Muito abaixo da meta', abaixo: 'Abaixo da meta', dentro: 'Dentro da meta', acima: 'Acima da meta', sem: 'Sem registro' };
 
 /* ---------- Períodos ---------- */
+/** Registros entre duas datas. A lista está ordenada, então usa busca binária (rápido mesmo com 30 anos). */
+function primeiroIndice(lista, iso) {
+  let lo = 0, hi = lista.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (lista[mid].dataDormir < iso) lo = mid + 1; else hi = mid; }
+  return lo;
+}
 export function noPeriodo(ini, fim) {
-  return registros().filter((r) => r.dataDormir >= ini && r.dataDormir <= fim);
+  const lista = registros();
+  if (!lista.length || ini > fim) return [];
+  return lista.slice(primeiroIndice(lista, ini), primeiroIndice(lista, D.somarDias(fim, 1)));
 }
 export function intervaloUltimos(dias, base = D.hojeISO()) { return { ini: D.naoAntesDaInauguracao(D.somarDias(base, -(dias - 1))), fim: base < D.INAUGURACAO ? D.INAUGURACAO : base }; }
 
@@ -156,12 +164,13 @@ export function escolherModo(ini, fim) {
 }
 function montarBaldes(ini, fim, modo) {
   const baldes = [];
+  const variosAnos = ini.slice(0, 4) !== fim.slice(0, 4); // rótulos ganham o ano quando o período cruza anos
   let cur = ini, guarda = 0;
   while (cur <= fim && guarda++ < 20000) {
     const x = D.lerData(cur);
     let bFim, rotulo;
-    if (modo === 'dia') { bFim = cur; rotulo = D.fmtDataCurta(cur); }
-    else if (modo === 'semana') { bFim = D.somarDias(cur, 6); rotulo = D.fmtDataCurta(cur); }
+    if (modo === 'dia') { bFim = cur; rotulo = D.fmtDataCurta(cur) + (variosAnos ? '/' + String(x.a).slice(2) : ''); }
+    else if (modo === 'semana') { bFim = D.somarDias(cur, 6); rotulo = D.fmtDataCurta(cur) + (variosAnos ? '/' + String(x.a).slice(2) : ''); }
     else if (modo === 'mes') { bFim = D.fimMes(cur); rotulo = `${D.MESES_CURTOS[x.m - 1]}/${String(x.a).slice(2)}`; }
     else { bFim = D.paraISO(x.a, 12, 31); rotulo = String(x.a); }
     if (bFim > fim) bFim = fim;

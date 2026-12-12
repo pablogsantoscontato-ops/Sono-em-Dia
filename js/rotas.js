@@ -1,6 +1,6 @@
 /* Rotas com # (funciona no GitHub Pages sem erro 404 ao recarregar). */
 export const PAGINAS = [
-  { id: 'dashboard', titulo: 'Dashboard', icone: 'dashboard', grupo: 'Acompanhar', principal: true },
+  { id: 'dashboard', titulo: 'Início', icone: 'dashboard', grupo: 'Acompanhar', principal: true },
   { id: 'registrar', titulo: 'Registrar sono', icone: 'registrar', grupo: 'Acompanhar', principal: true },
   { id: 'estatisticas', titulo: 'Estatísticas', icone: 'estatisticas', grupo: 'Acompanhar', principal: true },
   { id: 'calendario', titulo: 'Calendário', icone: 'calendario', grupo: 'Acompanhar', principal: true },

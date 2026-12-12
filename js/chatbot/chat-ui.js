@@ -8,7 +8,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   raiz.classList.add('chat');
   if (compacto) raiz.classList.add('chat-compacto');
   raiz.innerHTML = `
-    <div class="chat-msgs" role="log" aria-live="polite" aria-label="Conversa com o Assistente do Sono"></div>
+    <div class="chat-msgs" tabindex="0" role="log" aria-live="polite" aria-label="Conversa com o Assistente do Sono"></div>
     <div class="chat-sugestoes" aria-label="Sugestões de perguntas"></div>
     <form class="chat-form" autocomplete="off">
       <div class="chat-campo">
@@ -117,7 +117,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     focar() { input.focus(); },
     preencher(t) { input.value = t; atualizarContador(); input.focus(); },
     async limpar() {
-      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico salvo neste navegador.', ok: 'Limpar chat', perigo: true });
+      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico salvo na sua conta.', ok: 'Limpar chat', perigo: true });
       if (ok) { M.limparHistorico(); aviso('Conversa apagada.'); aoLimpar && aoLimpar(); }
     },
     destruir() { des(); },

@@ -65,7 +65,7 @@ export function montar(el) {
           <li><span>Comparação</span><b class="${ev === null ? '' : ev >= 0 ? 'cl-dentro' : 'cl-abaixo'}">${ev === null ? 'Dados insuficientes' : (ev >= 0 ? '+' : '−') + D.fmtDur(Math.abs(ev)) + ' por noite'}</b></li>
         </ul>
       </div>
-      <div class="barra" aria-label="Progresso da média em relação à meta"><div class="barra-valor" data-alvo="${ind.progresso ?? 0}"></div></div>
+      <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.round(ind.progresso ?? 0))}" aria-label="Progresso da média em relação à meta"><div class="barra-valor" data-alvo="${ind.progresso ?? 0}"></div></div>
       <p class="mini">${ind.progresso !== null ? `Sua média corresponde a ${ind.progresso}% da meta.` : 'Registre noites para acompanhar o progresso.'}</p>
     </article>
     <article class="card entra">

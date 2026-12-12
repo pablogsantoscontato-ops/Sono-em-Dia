@@ -9,43 +9,69 @@ Site para registrar, acompanhar e entender seu sono — com dashboard, estatíst
 - **Boas-vindas** — na primeira visita, uma apresentação em 3 passos explica o site e ajusta a meta.
 - **Dashboard** — cartão "Como foi a noite passada?" para registrar em 10 segundos, resumo da última noite, média da semana, meta, sequência e regularidade.
 - **Registrar sono** — horário de dormir/acordar (incluindo noites que viram o dia, o mês e o ano), tempo para pegar no sono, despertares e sensação ao acordar. Prévia do cálculo antes de salvar, edição e exclusão com confirmação.
-- **Estatísticas** — filtros de período (7/30/90 dias, 6 meses, tudo ou personalizado) e gráficos agregados por dia, semana ou mês.
+- **Estatísticas** — períodos de 7 dias a 30 anos (e personalizado), navegação entre períodos, zoom ao tocar numa barra e agrupamento automático por dia, semana, mês ou ano conforme a largura da tela.
 - **Calendário** — visão mensal colorida pela meta; respeita anos bissextos.
 - **Metas e progresso** — meta de horas, horários desejados e acompanhamento.
 - **Planejador de Sono** — "que horas dormir", "que horas acordar" e calculadora de intervalo.
 - **Assistente do Sono** — chatbot 100% local que responde com base nos seus dados e também age: registra noites ("dormi às 23h e acordei às 7h"), muda a meta, apaga o último registro, baixa seus dados, troca o tema e abre páginas — sempre com confirmação e botão Desfazer. Também disponível como mascote flutuante.
 - **Perguntas (FAQ)**, **Dicas** e **Ajuda** — com busca que ignora acentos e filtros por categoria. Nas Dicas, marque "Vou praticar" e acompanhe sua lista.
+- **Conta** — cadastro com confirmação por e-mail, login, recuperação e troca de senha, troca de e-mail, sessão persistente e indicador de sincronização.
 - **Configurações** — tema claro/escuro/sistema, animações reduzidas, cópia de segurança completa (baixar/restaurar arquivo .json, inclusive arrastando o arquivo), planilha CSV para Excel/Google Planilhas e apagar dados.
 - Funciona em **celular e computador**, com **modo claro e escuro**.
 
-## Privacidade
+## Privacidade e dados
 
-Todos os dados ficam **somente no seu navegador** (localStorage). Nada é enviado para servidores. Use a cópia de segurança em Configurações para guardar ou transferir tudo o que o site cria: noites, metas, preferências, dicas em prática e a conversa com o assistente.
+Os dados ficam na **sua conta** (Supabase/Postgres), protegidos por Row Level Security: cada pessoa só consegue ler e alterar as próprias noites, metas e conversa. O navegador guarda apenas o tema, as animações e, se estiver sem internet, as alterações que ainda não foram enviadas. A cópia de segurança (.json) e a planilha (.csv) continuam disponíveis em Configurações.
 
 > O Sono em Dia é uma ferramenta de acompanhamento pessoal e não substitui orientação médica.
 
 ## Tecnologias
 
-HTML, CSS e JavaScript puro (módulos ES), sem etapa de build. Gráficos com [Chart.js](https://www.chartjs.org/) e fonte [Inter](https://rsms.me/inter/) (ambos incluídos localmente em `vendor/`).
+JavaScript (módulos ES) com [Vite](https://vite.dev/), [Supabase](https://supabase.com/) (Auth + Postgres), [Chart.js](https://www.chartjs.org/) carregado sob demanda, fontes Bricolage Grotesque e Instrument Sans (Fontsource). Testes com `node:test`, Playwright e axe-core.
+
+### Estrutura
+
+| Pasta | Conteúdo |
+|---|---|
+| `js/config/` | Leitura das variáveis de ambiente |
+| `js/servicos/` | Cliente Supabase, autenticação, acesso ao banco e fila de sincronização |
+| `js/auth/` | Telas de entrar, cadastrar, confirmar e recuperar senha |
+| `js/armazenamento.js` | Estado em memória (fonte: banco) com a mesma API usada pelas páginas |
+| `js/calculos.js`, `js/graficos.js` | Cálculos, agregação e desenho dos gráficos |
+| `js/paginas/`, `js/componentes/` | Páginas e componentes de interface |
+| `supabase/migrations/` | Esquema, RLS e gatilhos do banco |
+| `tests/` | Testes unitários (`unit/`) e de ponta a ponta (`e2e/`) |
+
+## Configurar o Supabase
+
+1. Crie um projeto e aplique os arquivos de `supabase/migrations/` em ordem (SQL Editor ou `supabase db push`).
+2. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chave publicável; **nunca** a `service_role`).
+3. Em **Authentication → URL Configuration**: *Site URL* com o endereço do site e, em *Redirect URLs*, o endereço seguido de `**` (e `http://localhost:5173/**` para desenvolvimento).
+4. Em **Authentication → Emails → SMTP Settings**, configure um SMTP próprio. O SMTP padrão do Supabase só envia para membros da organização e tem limite baixo por hora.
 
 ## Rodar localmente
 
-Por usar módulos ES, abra através de um servidor local (não direto pelo arquivo):
-
 ```bash
-python -m http.server 8000
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # gera dist/
 ```
 
-Depois acesse `http://localhost:8000`.
+## Testes
+
+```bash
+npm test                     # unitários (cálculos, agregação, mapeamento, erros)
+npx playwright test          # ponta a ponta contra o Supabase configurado no .env
+```
+
+Os testes E2E usam três contas **de teste** já confirmadas, informadas em `.env.test` (veja `.env.test.example`). A conta C recebe ~30 anos de noites para testar os gráficos. Rodam em Chromium emulando desktop, notebook, iPad, Android e iPhone.
 
 ## Publicar no GitHub Pages
 
-1. Envie os arquivos para o repositório (o `index.html` fica na raiz).
-2. No GitHub, abra **Settings → Pages**.
-3. Em **Build and deployment**, escolha **Deploy from a branch**, branch **main** e pasta **/ (root)**.
-4. Salve e aguarde alguns minutos; o endereço aparece no topo da página de Pages.
+O workflow `.github/workflows/deploy.yml` testa, gera o build e publica a cada push na `main`.
 
-O arquivo `.nojekyll` garante que todos os arquivos sejam servidos como estão.
+1. **Settings → Pages → Build and deployment → Source:** *GitHub Actions*.
+2. **Settings → Secrets and variables → Actions → Variables:** crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Créditos
 
