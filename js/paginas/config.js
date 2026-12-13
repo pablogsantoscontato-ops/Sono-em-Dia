@@ -129,10 +129,10 @@ export function montar(el, params = {}) {
     <section class="card entra">
       <div class="card-cab"><h2>${icone('sobre')} Como o sistema funciona</h2></div>
       <ul class="info-lista">
-        <li>Seus dados ficam na sua conta, num banco de dados protegido: só você consegue ler e alterar suas noites.</li>
+        <li><b>Seus dados ficam salvos na sua conta, não no navegador.</b> Ficam num banco de dados protegido: só você consegue ler e alterar suas noites. Limpar o navegador ou trocar de aparelho não apaga nada.</li>
         <li>Cada alteração aparece na hora e é enviada em seguida. O indicador de nuvem mostra quando tudo foi salvo.</li>
-        <li>Sem internet, as alterações ficam guardadas neste aparelho e são enviadas quando a conexão voltar.</li>
-        <li>Neste aparelho fica uma cópia das suas noites, para o site abrir rápido. A cada visita, só o que mudou é baixado da conta. Ao sair da conta, a cópia é apagada.</li>
+        <li>Sem internet, as alterações esperam neste aparelho só até a conexão voltar, e aí vão para a sua conta.</li>
+        <li>Para abrir mais rápido, o site guarda uma cópia temporária das noites e baixa da conta só o que mudou. A cópia é apagada quando você sai da conta. O original fica sempre na conta.</li>
         <li>Tema e animações seguem a sua conta em qualquer aparelho.</li>
         <li>Cálculos de data tratam anos bissextos e noites que passam da meia-noite.</li>
         <li>Os gráficos agrupam por dia, semana, mês ou ano conforme o período, sem alterar seus registros.</li>

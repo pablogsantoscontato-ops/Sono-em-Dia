@@ -8,7 +8,7 @@ function texto(e) {
   if (e.fase === 'offline') return { ic: 'nuvemOff', cls: 'off', curto: 'Sem internet', longo: e.pendentes ? `Sem internet. ${e.pendentes} ${e.pendentes === 1 ? 'alteração guardada' : 'alterações guardadas'} neste aparelho; enviaremos quando a conexão voltar.` : 'Sem internet. Suas noites aparecem normalmente; novas alterações serão enviadas quando a conexão voltar.' };
   if (e.fase === 'pendente') return { ic: 'sync', cls: 'pend', curto: 'Tentando salvar', longo: `${e.pendentes} ${e.pendentes === 1 ? 'alteração aguardando' : 'alterações aguardando'} o servidor. Nova tentativa automática.` };
   if (e.fase === 'salvando') return { ic: 'sync', cls: 'salv', curto: 'Salvando…', longo: 'Salvando suas alterações na conta.' };
-  return { ic: 'nuvem', cls: 'ok', curto: e.ultimaSync ? `Salvo às ${hora(e.ultimaSync)}` : 'Tudo salvo', longo: e.ultimaSync ? `Tudo salvo na sua conta às ${hora(e.ultimaSync)}.` : 'Seus dados estão salvos na sua conta.' };
+  return { ic: 'nuvem', cls: 'ok', curto: e.ultimaSync ? `Salvo às ${hora(e.ultimaSync)}` : 'Tudo salvo', longo: e.ultimaSync ? `Tudo salvo na sua conta (não no navegador) às ${hora(e.ultimaSync)}.` : 'Seus dados estão salvos na sua conta, não no navegador.' };
 }
 
 /** Liga um elemento ao estado da sincronização. */
