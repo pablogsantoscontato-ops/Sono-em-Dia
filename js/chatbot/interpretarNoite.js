@@ -21,6 +21,8 @@ export function normalizarFrase(txt) {
 }
 
 const PALAVRAS_DORMIR = new Set(['dormi', 'deitei', 'adormeci', 'capotei', 'apaguei', 'cochilei', 'deitado', 'dormido', 'deitada', 'dormida']);
+// Cochilo: a palavra decide o tipo e muda a duração esperada (perto de 45 min, de dia).
+const PALAVRAS_COCHILO = new Set(['cochilo', 'cochilei', 'cochilinho', 'cochilada', 'cochilar', 'soneca', 'sonequinha', 'sesta', 'sestinha']);
 const PALAVRAS_ACORDAR = new Set(['acordei', 'levantei', 'despertei', 'acordado', 'acordada']);
 const CONECTORES = new Set(['as', 'a', 'ate', 'ao', '-', 'e']);
 const ANTES_DURACAO = new Set(['por', 'durante', 'em', 'daqui', 'uns', 'umas', 'quase', 'mais', 'menos', 'cerca']);
@@ -77,9 +79,16 @@ function candidatos(x) {
 }
 const manha = (w) => w >= 4 * 60 && w < 13 * 60;
 const tarde = (s) => s >= 12 * 60 && s < 20 * 60;
-function penalidade(s, w) {
+function penalidade(s, w, cochilo = false) {
   const dur = (w - s + 1440) % 1440;
   if (dur === 0) return Infinity;
+  if (cochilo) {
+    let p = Math.abs(dur - 45);
+    if (dur > 3 * 60) p += 300;
+    if (dur > 8 * 60) p += 2000;
+    if (s < 9 * 60 || s >= 20 * 60) p += 120; // cochilo costuma ser de dia
+    return p;
+  }
   let p = Math.abs(dur - 480);
   if (dur < 60) p += 1200;
   if (dur >= 13 * 60) p += 600;
@@ -87,10 +96,10 @@ function penalidade(s, w) {
   if (tarde(s)) p += 1;
   return p;
 }
-function resolverPar(xs, xw) {
+function resolverPar(xs, xw, cochilo = false) {
   let melhor = null;
   for (const s of candidatos(xs)) for (const w of candidatos(xw)) {
-    const p = penalidade(s, w);
+    const p = penalidade(s, w, cochilo);
     if (!melhor || p < melhor.p) melhor = { s, w, p };
   }
   return melhor && melhor.p !== Infinity ? melhor : null;
@@ -123,8 +132,12 @@ export function interpretarNoite(texto, { agora = null, faltando = null } = {}) 
 
   const horarios = []; // {h,m,fixo,papel,conector,pos,fim}
   let duracao = null, invalido = false, temPassado = false, papelPend = null, conectorDesde = false;
+  let cochilo = false, noite = false;
   for (let i = 0; i < tk.length; i++) {
     const t = tk[i];
+    if (PALAVRAS_COCHILO.has(t)) { cochilo = true; if (t === 'cochilei') temPassado = true; if (!horarios.length) papelPend = papelPend || 's'; continue; }
+    if (t === 'tirei' || t === 'dei' || t === 'fiz') { if (PALAVRAS_COCHILO.has(tk[i + 1]) || PALAVRAS_COCHILO.has(tk[i + 2])) temPassado = true; continue; }
+    if ((t === 'noite' || t === 'noites') && !['meia', 'da', 'de', 'boa', 'essa', 'esta', 'nesta', 'nessa', '-'].includes(tk[i - 1])) noite = true;
     if (PALAVRAS_DORMIR.has(t)) { papelPend = 's'; temPassado = true; continue; }
     if (PALAVRAS_ACORDAR.has(t)) { papelPend = 'w'; temPassado = true; continue; }
     if (t === 'fui' && ['dormir', 'deitar', 'pra', 'para', 'me'].includes(tk[i + 1])) { papelPend = 's'; temPassado = true; i++; continue; }
@@ -162,22 +175,25 @@ export function interpretarNoite(texto, { agora = null, faltando = null } = {}) 
     i = x.fim - 1;
   }
 
+  // "noite" e "cochilo" juntos (ex.: "registrar cochilo, não noite"): vale o cochilo
+  if (cochilo) noite = false;
   const dia = tk.includes('anteontem') ? 'anteontem' : tk.includes('ontem') && !tk.includes('hoje') ? 'ontem' : tk.includes('hoje') ? 'hoje' : null;
 
   // Completar um registro que ficou faltando um horário.
   if (faltando) {
     const x = horarios[0];
     if (!x) return null;
+    const coch = !!faltando.cochilo;
     if (faltando.duracao) {
       const r = escolherUm(x, 'w', faltando.duracao);
-      return { tipo: 'registrar', horaDormir: hhmm(r.s), horaAcordar: hhmm(r.w), dia: faltando.dia ?? dia, sensacao: sensacaoDe(n) };
+      return { tipo: 'registrar', horaDormir: hhmm(r.s), horaAcordar: hhmm(r.w), dia: faltando.dia ?? dia, sensacao: sensacaoDe(n), cochilo: coch };
     }
     const conhecido = lerHHMM(faltando.horaDormir ?? faltando.horaAcordar);
     if (conhecido === null) return null;
     const fixoC = { h: Math.floor(conhecido / 60), m: conhecido % 60, fixo: true };
-    const par = faltando.horaDormir ? resolverPar(fixoC, x) : resolverPar(x, fixoC);
+    const par = faltando.horaDormir ? resolverPar(fixoC, x, coch) : resolverPar(x, fixoC, coch);
     if (!par) return { tipo: 'invalido' };
-    return { tipo: 'registrar', horaDormir: hhmm(par.s), horaAcordar: hhmm(par.w), dia: faltando.dia ?? dia, sensacao: sensacaoDe(n) };
+    return { tipo: 'registrar', horaDormir: hhmm(par.s), horaAcordar: hhmm(par.w), dia: faltando.dia ?? dia, sensacao: sensacaoDe(n), cochilo: coch };
   }
 
   // É um registro? Palavra no passado (dormi, acordei…) ou intervalo "X às Y" sem cara de pergunta.
@@ -200,27 +216,42 @@ export function interpretarNoite(texto, { agora = null, faltando = null } = {}) 
   const fimUsado = Math.max(0, ...[s, w].filter(Boolean).map((x) => x.fim || 0));
   const sensacao = sensacaoDe(tk.slice(fimUsado).join(' '));
 
+  const comTipo = (o) => ({ ...o, cochilo: cochilo || tipoProvavel({ ...o, noite }) === 'cochilo', ...(cochilo ? { tipoDito: true } : noite ? { tipoDito: true } : {}) });
   if (s && w) {
-    const par = resolverPar(s, w);
+    const par = resolverPar(s, w, cochilo);
     if (!par) return { tipo: 'invalido' };
-    return { tipo: 'registrar', horaDormir: hhmm(par.s), horaAcordar: hhmm(par.w), dia, sensacao };
+    return comTipo({ tipo: 'registrar', horaDormir: hhmm(par.s), horaAcordar: hhmm(par.w), dia, sensacao });
   }
   if ((s || w) && duracao) {
     const r = escolherUm(s || w, s ? 's' : 'w', duracao);
-    return { tipo: 'registrar', horaDormir: hhmm(r.s), horaAcordar: hhmm(r.w), dia, sensacao };
+    return comTipo({ tipo: 'registrar', horaDormir: hhmm(r.s), horaAcordar: hhmm(r.w), dia, sensacao });
   }
   if (!temPassado) return null;
   if (s) {
     const c = candidatos(s);
-    const hs = c.length > 1 && !(s.h >= 6 && s.h <= 11) ? c[0] : c[c.length - 1];
-    return { tipo: 'faltaAcordar', horaDormir: hhmm(hs), dia };
+    const hs = cochilo ? (c.find((m) => m >= 9 * 60 && m < 20 * 60) ?? c[0]) : c.length > 1 && !(s.h >= 6 && s.h <= 11) ? c[0] : c[c.length - 1];
+    return { tipo: 'faltaAcordar', horaDormir: hhmm(hs), dia, cochilo };
   }
   if (w) {
     const c = candidatos(w);
-    return { tipo: 'faltaDormir', horaAcordar: hhmm(c.find(manha) ?? c[0]), dia };
+    return { tipo: 'faltaDormir', horaAcordar: hhmm(cochilo ? (c.find((m) => m >= 9 * 60 && m < 21 * 60) ?? c[0]) : c.find(manha) ?? c[0]), dia, cochilo };
   }
-  if (duracao && horarios.length === 0) return { tipo: 'faltaAcordar', duracao, dia };
+  if (duracao && horarios.length === 0) return { tipo: 'faltaAcordar', duracao, dia, cochilo };
+  if (cochilo && temPassado && !horarios.length) return { tipo: 'faltaDormir', semHorario: true, dia, cochilo };
   return null;
+}
+
+/**
+ * Noite ou cochilo? Palavra dita vence ("cochilei", "noite"). Sem palavra:
+ * sono curto (até 3 horas) que começou de dia (09:00 a 19:59) é cochilo; o resto é noite.
+ */
+export function tipoProvavel({ horaDormir, horaAcordar, cochilo = false, noite = false }) {
+  if (cochilo) return 'cochilo';
+  if (noite) return 'noite';
+  const s = lerHHMM(horaDormir), w = lerHHMM(horaAcordar);
+  if (s === null || w === null) return 'noite';
+  const dur = (w - s + 1440) % 1440;
+  return dur > 0 && dur <= 180 && s >= 9 * 60 && s < 20 * 60 ? 'cochilo' : 'noite';
 }
 
 /* ---------- Data da noite: o dia (00:00–00:00, Brasília) em que a pessoa deitou ---------- */

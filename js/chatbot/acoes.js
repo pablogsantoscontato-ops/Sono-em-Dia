@@ -6,7 +6,7 @@
    ========================================================== */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, salvarMetas, registros, registroPorData, excluirRegistro, salvarRegistro, prefs, salvarPrefs } from '../armazenamento.js';
+import { metas, salvarMetas, registros, registroPorData, registrosDoDia, sobreposto, excluirRegistro, salvarRegistro, prefs, salvarPrefs } from '../armazenamento.js';
 import { montarNoite } from '../registroRapido.js';
 import { interpretarNoite, dataDaNoite } from './interpretarNoite.js';
 import { pedeApagarTudo, PERGUNTA_APAGAR_TUDO } from './apagarTudo.js';
@@ -33,10 +33,12 @@ export function detectarComando(n, original) {
   const noite = interpretarNoite(original, { agora: D.agora().hora });
   if (noite) {
     if (noite.tipo === 'invalido') return { tipo: 'erro', texto: 'Algum horário ficou inválido. Tente assim: "Dormi às 23:00 e acordei às 07:00".' };
-    if (noite.tipo === 'registrar') return { tipo: 'registrar', horaDormir: noite.horaDormir, horaAcordar: noite.horaAcordar, dia: noite.dia, sensacao: noite.sensacao };
+    if (noite.tipo === 'registrar') return { tipo: 'registrar', horaDormir: noite.horaDormir, horaAcordar: noite.horaAcordar, dia: noite.dia, sensacao: noite.sensacao, cochilo: !!noite.cochilo };
+    if (noite.semHorario) return { tipo: 'pedirHorarios', cochilo: true };
     return { ...noite, falta: noite.tipo, tipo: 'completarNoite' };
   }
   // Registrar sem horários
+  if (/^(?:quero |queria |vou |pode |preciso )?(?:registrar|anotar|salvar|lancar|adicionar)\s*(?:a |o |minha |meu |uma |um )?(?:cochilo|soneca|sesta)/.test(n)) return { tipo: 'pedirHorarios', cochilo: true };
   if (/^(?:quero |queria |vou |pode |preciso )?(?:registrar|anotar|salvar|lancar|adicionar)\s*(?:a |minha |uma )?(?:noite|sono|registro)/.test(n) || /^(?:registrar|anotar) (?:a )?(?:noite )?(?:de )?ontem/.test(n)) {
     return { tipo: 'pedirHorarios' };
   }
@@ -94,27 +96,42 @@ export function prepararComando(cmd) {
     case 'completarNoite': {
       const falta = cmd.falta === 'faltaDormir' ? 'horaDormir' : 'horaAcordar';
       const pergunta = cmd.falta === 'faltaDormir'
-        ? `Entendi que você acordou às ${cmd.horaAcordar}. E que horas foi dormir?`
+        ? `Entendi que você acordou${cmd.cochilo ? ' do cochilo' : ''} às ${cmd.horaAcordar}. E que horas ${cmd.cochilo ? 'começou o cochilo' : 'foi dormir'}?`
         : cmd.duracao ? `Entendi ${h(cmd.duracao)} de sono. Que horas você acordou?`
-          : `Entendi que você foi dormir às ${cmd.horaDormir}. E que horas acordou?`;
+          : `Entendi que você ${cmd.cochilo ? 'começou o cochilo' : 'foi dormir'} às ${cmd.horaDormir}. E que horas acordou?`;
       return { texto: pergunta + ' Pode mandar só o horário, como "07:00" ou "agora".', completar: { falta, dados: cmd }, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }] };
     }
-    case 'pedirHorarios': return {
+    case 'pedirHorarios': if (cmd.cochilo) return {
+      texto: 'Claro! Me diga quando foi o cochilo, por exemplo: "Cochilei das 14:00 às 14:40" ou "Ontem, cochilo das 13:00 às 14:00".',
+      botoes: [{ rotulo: 'Abrir formulário', tipo: 'ir', valor: 'registrar?novo=1&tipo=cochilo' }],
+    };
+    return {
       texto: 'Claro! Me diga os horários, por exemplo: "Dormi às 23:00 e acordei às 07:00", "Ontem, das 22:00 às 03:00" ou "Hoje, das 05:00 até agora". Se quiser, diga também como acordou ("acordei cansado"). Ou use o formulário completo.',
       botoes: [{ rotulo: 'Abrir formulário', tipo: 'ir', valor: 'registrar?novo=1' }],
     };
     case 'registrar': {
       const ag = D.agora();
-      const dataDormir = dataDaNoite({ dia: cmd.dia, horaDormir: cmd.horaDormir, hoje: ag.data, agora: ag.hora });
-      const r = montarNoite(cmd.horaDormir, cmd.horaAcordar, { sensacao: cmd.sensacao, dataDormir });
+      const dataDormir = cmd.dataDormir || dataDaNoite({ dia: cmd.dia, horaDormir: cmd.horaDormir, hoje: ag.data, agora: ag.hora });
+      const coch = !!cmd.cochilo;
+      const r = montarNoite(cmd.horaDormir, cmd.horaAcordar, { sensacao: cmd.sensacao, dataDormir, tipo: coch ? 'cochilo' : 'noite' });
       if (!r.ok) return { texto: r.erros[0] };
-      const dup = registroPorData(r.registro.dataDormir);
+      const trocar = { rotulo: coch ? 'É uma noite' : 'É um cochilo', tipo: 'texto', valor: coch ? 'É uma noite' : 'É um cochilo' };
+      const dup = coch ? null : registroPorData(r.registro.dataDormir); // cada dia tem uma noite; cochilos à vontade
+      const cruza = sobreposto(r.registro, dup && dup.id);
+      if (cruza) return { texto: `Esse horário cruza com ${C.ehCochilo(cruza) ? 'o cochilo' : 'a noite'} de ${D.fmtData(cruza.dataDormir)} (${cruza.horaDormir} → ${cruza.horaAcordar}). Confira e me mande de novo.` };
       if (dup) r.registro.id = dup.id;
       const meta = Math.round(metas().metaHoras * 60);
-      const pct = Math.round((r.efetivo / meta) * 100);
       const sens = cmd.sensacao ? `, acordou ${C.rotuloSensacao(cmd.sensacao).toLowerCase()}` : '';
-      const txt = `${dup ? `Já existe um registro para a noite de ${D.fmtData(r.registro.dataDormir)} (${dup.horaDormir} → ${dup.horaAcordar}). Quer trocar pelo novo? Novo registro: ` : `Entendi assim: noite de ${D.fmtData(r.registro.dataDormir)}, `}deitou às ${r.registro.horaDormir} e acordou às ${r.registro.horaAcordar}${D.fmtData(r.registro.dataAcordar) !== D.fmtData(r.registro.dataDormir) ? ` (${D.fmtDataCurta(r.registro.dataAcordar)})` : ''}${sens}. São cerca de ${h(r.efetivo)} de sono (${pct}% da sua meta).${dup ? '' : ' É isso mesmo? Se sim, eu salvo.'}`;
-      return { texto: txt, confirmar: { acao: 'registrar', dados: r.registro }, rotuloSim: dup ? 'Substituir' : 'Salvar', rotuloNao: 'Cancelar' };
+      const quando = `${r.registro.horaDormir} às ${r.registro.horaAcordar}${r.registro.dataAcordar !== r.registro.dataDormir ? ` (${D.fmtDataCurta(r.registro.dataAcordar)})` : ''}`;
+      if (coch) {
+        const outros = registrosDoDia(r.registro.dataDormir);
+        const totalDia = outros.reduce((a, x) => a + C.efetivo(x), 0) + r.efetivo;
+        const txt = `Entendi assim: cochilo de ${D.fmtData(r.registro.dataDormir)}, das ${quando}${sens}. São cerca de ${h(r.efetivo)} de sono${outros.length ? `, ${h(totalDia)} no dia somando com o que já está registrado` : ''} (${Math.round((totalDia / meta) * 100)}% da sua meta). É isso mesmo? Se sim, eu salvo.`;
+        return { texto: txt, confirmar: { acao: 'registrar', dados: r.registro }, rotuloSim: 'Salvar', rotuloNao: 'Cancelar', extras: [trocar] };
+      }
+      const pct = Math.round((r.efetivo / meta) * 100);
+      const txt = `${dup ? `Já existe a noite de ${D.fmtData(r.registro.dataDormir)} (${dup.horaDormir} → ${dup.horaAcordar}). Quer trocar pela nova? Se foi um cochilo, toque em "É um cochilo". Nova noite: ` : `Entendi assim: noite de ${D.fmtData(r.registro.dataDormir)}, `}deitou às ${r.registro.horaDormir} e acordou às ${r.registro.horaAcordar}${r.registro.dataAcordar !== r.registro.dataDormir ? ` (${D.fmtDataCurta(r.registro.dataAcordar)})` : ''}${sens}. São cerca de ${h(r.efetivo)} de sono (${pct}% da sua meta).${dup ? '' : ' É isso mesmo? Se sim, eu salvo.'}`;
+      return { texto: txt, confirmar: { acao: 'registrar', dados: r.registro }, rotuloSim: dup ? 'Substituir' : 'Salvar', rotuloNao: 'Cancelar', extras: [trocar] };
     }
     case 'meta': {
       const atual = metas().metaHoras;
@@ -125,7 +142,7 @@ export function prepararComando(cmd) {
       const lista = registros();
       if (!lista.length) return { texto: 'Você ainda não tem noites registradas, então não há nada para apagar.' };
       const u = lista[lista.length - 1];
-      return { texto: `O último registro é a noite de ${D.fmtData(u.dataDormir)} (${u.horaDormir} → ${u.horaAcordar}, ${h(C.efetivo(u))} de sono). Quer mesmo apagar?`, confirmar: { acao: 'apagar', dados: { id: u.id } }, rotuloSim: 'Apagar', rotuloNao: 'Manter' };
+      return { texto: `O último registro é ${C.ehCochilo(u) ? 'o cochilo' : 'a noite'} de ${D.fmtData(u.dataDormir)} (${u.horaDormir} → ${u.horaAcordar}, ${h(C.efetivo(u))} de sono). Quer mesmo apagar?`, confirmar: { acao: 'apagar', dados: { id: u.id } }, rotuloSim: 'Apagar', rotuloNao: 'Manter' };
     }
     case 'exportar':
       if (cmd.planilha && !registros().length) return { texto: 'Ainda não há noites registradas para montar a planilha.' };
@@ -144,7 +161,7 @@ export function prepararComando(cmd) {
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
     case 'apagarTudo': return { texto: PERGUNTA_APAGAR_TUDO, confirmarFrase: true, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }] };
     case 'capacidades': return {
-      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("Dormi às 23:00 e acordei às 07:00"), mudar sua meta ("Mudar minha meta para 7h30"), apagar o último registro ou todos os seus dados, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
+      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("Dormi às 23:00 e acordei às 07:00") ou um cochilo ("Cochilei das 14:00 às 14:40"), mudar sua meta ("Mudar minha meta para 7h30"), apagar o último registro ou todos os seus dados, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
       botoes: [{ rotulo: 'Ver sugestões', tipo: 'sugestoes' }],
     };
     default: return null;
@@ -159,10 +176,14 @@ export async function executarAcao(acao, dados) {
       const r = salvarRegistro(dados);
       if (!r.ok) return { texto: 'Não consegui salvar: ' + r.erros[0] };
       const meta = Math.round(metas().metaHoras * 60);
-      const ef = C.efetivo(r.registro);
+      const coch = C.ehCochilo(r.registro);
+      // Meta é do dia: noite + cochilos.
+      const dia = C.dias().find((d) => d.dataDormir === r.registro.dataDormir);
+      const ef = dia ? C.efetivo(dia) : C.efetivo(r.registro);
       if (ef >= meta) import('../ui.js').then((u) => u.celebrar()).catch(() => {});
+      const noDia = coch ? ` No dia, ${D.fmtDur(ef)} de sono.` : '';
       return {
-        texto: `${r.editado ? 'Registro atualizado' : 'Noite salva'}! ${ef >= meta ? 'Você bateu sua meta.' : `Faltaram ${D.fmtDur(meta - ef)} para a meta.`}`,
+        texto: `${r.editado ? 'Registro atualizado' : coch ? 'Cochilo salvo' : 'Noite salva'}!${noDia} ${ef >= meta ? 'Você bateu sua meta.' : `Faltaram ${D.fmtDur(meta - ef)} para a meta.`}`,
         botoes: [anterior
           ? { rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'restaurar', dados: anterior } }
           : { rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'apagar', dados: { id: r.registro.id, silencioso: true } } },
@@ -174,11 +195,11 @@ export async function executarAcao(acao, dados) {
       if (!reg) return { texto: 'Esse registro já não existe.' };
       excluirRegistro(dados.id);
       if (dados.silencioso) return { texto: 'Desfeito. O registro foi removido.' };
-      return { texto: `Apaguei a noite de ${D.fmtData(reg.dataDormir)}.`, botoes: [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'restaurar', dados: reg } }] };
+      return { texto: `Apaguei ${C.ehCochilo(reg) ? 'o cochilo' : 'a noite'} de ${D.fmtData(reg.dataDormir)}.`, botoes: [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'restaurar', dados: reg } }] };
     }
     case 'restaurar': {
       const r = salvarRegistro(dados);
-      return { texto: r.ok ? `Pronto, a noite de ${D.fmtData(dados.dataDormir)} voltou.` : 'Não consegui restaurar: ' + r.erros[0] };
+      return { texto: r.ok ? `Pronto, ${C.ehCochilo(dados) ? 'o cochilo' : 'a noite'} de ${D.fmtData(dados.dataDormir)} voltou.` : 'Não consegui restaurar: ' + r.erros[0] };
     }
     case 'meta': {
       const atual = metas();

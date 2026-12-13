@@ -157,7 +157,7 @@ export function montar(el, params) {
     const { a, m } = atual;
     $('#cal-titulo', el).textContent = `${MESES[m - 1]} de ${a}`;
     const meta = C.metaMin();
-    const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+    const mapa = new Map(C.dias().map((r) => [r.dataDormir, r]));
     const offset = D.diaSemana(D.paraISO(a, m, 1));
     const dias = D.diasNoMes(m, a);
     const hojeIso = D.hojeISO();
@@ -166,10 +166,11 @@ export function montar(el, params) {
     for (let d = 1; d <= dias; d++) {
       const iso = D.paraISO(a, m, d);
       const { r, ef, cl } = infoNoite(iso, mapa, meta);
-      const dica = r ? `${D.fmtData(iso)}: ${D.fmtDur(ef)} · ${C.ROTULO_CLASSE[cl]}` : `${D.fmtData(iso)}: sem registro`;
+      const nC = r ? C.resumoCochilos([r]).n : 0;
+      const dica = r ? `${D.fmtData(iso)}: ${D.fmtDur(ef)}${nC ? ` com ${nC} ${nC === 1 ? 'cochilo' : 'cochilos'}` : ''} · ${C.ROTULO_CLASSE[cl]}` : `${D.fmtData(iso)}: sem registro`;
       if (iso < D.INAUGURACAO) { html += `<span class="cal-dia cal-antes" aria-hidden="true" title="Antes da inauguração do site"><span class="cal-num">${d}</span></span>`; continue; }
       html += `<button type="button" class="cal-dia cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" data-dia="${iso}" aria-label="${esc(dica)}" title="${esc(dica)}" tabindex="${iso === (selecionado || hojeIso) ? 0 : -1}">
-        <span class="cal-num">${d}</span>${r ? `<span class="cal-h">${D.fmtDur(ef, true)}</span>` : ''}</button>`;
+        <span class="cal-num">${d}</span>${r ? `<span class="cal-h">${D.fmtDur(ef, true)}${nC ? '<i class="cal-coch" aria-hidden="true">+z</i>' : ''}</span>` : ''}</button>`;
     }
     corpo.innerHTML = html + '</div>';
     const grade = $('.cal-grade', corpo);
@@ -181,7 +182,7 @@ export function montar(el, params) {
     const { a } = atual;
     $('#cal-titulo', el).textContent = `Ano de ${a}`;
     const meta = C.metaMin();
-    const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+    const mapa = new Map(C.dias().map((r) => [r.dataDormir, r]));
     const hojeIso = D.hojeISO();
     let html = '<div class="cal-ano">';
     for (let m = 1; m <= 12; m++) {
@@ -221,7 +222,7 @@ export function montar(el, params) {
   function totalAno() {
     const { a } = atual;
     const meta = C.metaMin();
-    const doAno = registros().filter((r) => r.dataDormir.startsWith(a + '-'));
+    const doAno = C.dias().filter((r) => r.dataDormir.startsWith(a + '-'));
     const box = $('#cal-total', el);
     if (!doAno.length) { box.innerHTML = `<div class="card-cab"><h2>${icone('zzz')} Resumo de ${a}</h2></div><p class="mini">Nenhuma noite registrada neste ano.</p>`; return; }
     const efs = doAno.map(C.efetivo);
@@ -242,12 +243,33 @@ export function montar(el, params) {
     if (visao === 'ano') { box.hidden = true; return; }
     box.hidden = false;
     if (!selecionado) { box.innerHTML = `<div class="card-cab"><h2>${icone('calendario')} Detalhes do dia</h2></div><p class="mini">Toque em um dia do calendário para ver os detalhes daquela noite.</p>`; return; }
-    const r = registros().find((x) => x.dataDormir === selecionado);
+    const r = C.dias().find((x) => x.dataDormir === selecionado);
     const meta = C.metaMin();
+    const podeRegistrar = selecionado <= D.hojeISO();
+    const btCochilo = podeRegistrar ? `<a class="btn btn-sec" href="#registrar?data=${selecionado}&tipo=cochilo">${icone('zzz')} Registrar cochilo</a>` : '';
     if (!r) {
       box.innerHTML = `<div class="card-cab"><h2>${icone('calendario')} ${esc(D.fmtDataLonga(selecionado))}</h2></div>
-        <p class="mini">Nenhuma noite registrada com início nesta data.</p>
-        ${selecionado <= D.hojeISO() ? `<a class="btn btn-primario" href="#registrar?data=${selecionado}">${icone('plus')} Registrar esta noite</a>` : ''}`;
+        <p class="mini">Nenhuma noite ou cochilo registrado com início nesta data.</p>
+        ${podeRegistrar ? `<div class="form-acoes"><a class="btn btn-primario" href="#registrar?data=${selecionado}">${icone('plus')} Registrar esta noite</a>${btCochilo}</div>` : ''}`;
+      return;
+    }
+    if (r.itens) {
+      // Dia com cochilos: total do dia + cada registro.
+      const ef = C.efetivo(r), diff = ef - meta, cl = C.classificar(ef, meta);
+      box.innerHTML = `<div class="card-cab"><h2>${icone('lua')} ${esc(D.fmtDataLonga(selecionado))}</h2><span class="pilula ${COR[cl] === 'cinza' ? '' : COR[cl]}">${C.ROTULO_CLASSE[cl]}</span></div>
+      <div class="det-grade">
+        <div><small>Sono no dia</small><b>${D.fmtDur(ef)}</b></div>
+        <div><small>Noite</small><b>${r.noite ? D.fmtDur(r.minNoite) : '—'}</b></div>
+        <div><small>Cochilos</small><b>${D.fmtDur(r.minCochilos)}</b></div>
+        <div><small>Sua meta</small><b>${D.fmtDur(meta)}</b></div>
+        <div><small>Diferença</small><b class="cl-${cl}">${diff >= 0 ? '+' : '−'}${D.fmtDur(Math.abs(diff))}</b></div>
+        <div><small>Ao acordar</small><b>${esc(C.rotuloSensacao(r.noite ? r.noite.sensacao : null))}</b></div>
+      </div>
+      <ul class="hist">${r.itens.map((x) => `<li class="hist-item"><span class="hist-cor ${C.ehCochilo(x) ? 'cl-bg-cochilo' : 'cl-bg-' + C.classificar(C.efetivo(x), meta)}" aria-hidden="true"></span>
+        <div class="hist-info"><b>${C.rotuloTipo(x)}</b><span class="mini">${x.horaDormir} → ${x.horaAcordar}${x.obs ? ` · “${esc(x.obs)}”` : ''}</span></div>
+        <b class="hist-dur">${D.fmtDur(C.efetivo(x), true)}</b>
+        <div class="hist-acoes"><a class="btn-icone" href="#registrar?id=${x.id}" aria-label="Editar ${C.rotuloTipo(x).toLowerCase()} das ${x.horaDormir}" title="Editar">${icone('editar')}</a></div></li>`).join('')}</ul>
+      ${podeRegistrar ? `<div class="form-acoes">${r.noite ? '' : `<a class="btn btn-primario" href="#registrar?data=${selecionado}">${icone('plus')} Registrar a noite</a>`}${btCochilo}</div>` : ''}`;
       return;
     }
     const ef = C.efetivo(r), diff = ef - meta, cl = C.classificar(ef, meta);
@@ -261,7 +283,7 @@ export function montar(el, params) {
         <div><small>Ao acordar</small><b>${esc(C.rotuloSensacao(r.sensacao))}</b></div>
       </div>
       ${r.obs ? `<p class="mini hist-obs">“${esc(r.obs)}”</p>` : ''}
-      <a class="btn btn-sec" href="#registrar?id=${r.id}">${icone('editar')} Editar registro</a>`;
+      <div class="form-acoes"><a class="btn btn-sec" href="#registrar?id=${r.id}">${icone('editar')} Editar registro</a>${btCochilo}</div>`;
   }
 
   render();

@@ -12,7 +12,7 @@ mock.module('../../js/armazenamento.js', {
     registros: () => [], metas: () => ({ metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 }), getRevisao: () => 0,
     lerBruto: () => conversa, gravarBruto: (_k, txt) => { conversa = txt; }, removerBruto: () => { conversa = null; },
     apagarTudo: () => { apagados++; },
-    salvarMetas: () => ({ ok: true }), registroPorData: () => null, excluirRegistro() {}, salvarRegistro: () => ({ ok: true }),
+    salvarMetas: () => ({ ok: true }), registroPorData: () => null, registrosDoDia: () => [], sobreposto: () => null, excluirRegistro() {}, salvarRegistro: () => ({ ok: true }),
     prefs: () => ({}), salvarPrefs: () => ({}),
   },
 });

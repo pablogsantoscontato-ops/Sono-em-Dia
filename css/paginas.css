@@ -8,6 +8,8 @@
 .cl-bg-dentro, .cl-bg-acima { background: var(--verde); }
 .cl-bg-abaixo { background: var(--amarelo); }
 .cl-bg-muito-abaixo { background: var(--vermelho); }
+.cl-bg-cochilo { background: var(--ciano); }
+.cl-cochilo { color: var(--ciano); }
 .destaque { color: var(--roxo-2); }
 .erro-txt { color: var(--vermelho); }
 code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; background: var(--card-2); padding: 1px 6px; border-radius: 6px; }
@@ -141,6 +143,14 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 .bloco-expl { margin: -4px 0 10px; font-size: .82rem; color: var(--texto-2); }
 .bloco legend { font-size: .9rem; font-weight: 600; color: var(--texto); margin-bottom: 10px; padding: 0; }
 .sensacoes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* Noite × cochilo: mesmo visual dos botões de sensação, em duas colunas */
+.tipo-sono { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.tipo-sono .sens span { flex-direction: row; min-height: 48px; font-size: .9rem; gap: 8px; }
+.tipo-sono .sens svg { width: 18px; height: 18px; }
+/* Cochilos do dia (dashboard, calendário) */
+.cochilos-dia { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.cochilos-dia li { font-size: .78rem; padding: 3px 10px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--borda); color: var(--texto-2); }
+.cochilos-dia li b { color: var(--ciano); font-weight: 650; }
 .sens { position: relative; }
 .sens input { position: absolute; opacity: 0; inset: 0; }
 .sens span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; text-align: center; border-radius: 8px; border: 1px solid var(--borda); background: var(--card); font-size: .72rem; font-weight: 600; color: var(--texto-2); cursor: pointer; transition: all var(--t-rapido); line-height: 1.2; }
@@ -234,6 +244,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 .cal-dia:hover { border-color: var(--texto-3); }
 .cal-num { font-weight: 650; font-size: .92rem; }
 .cal-h { font-size: .66rem; font-weight: 600; color: var(--texto); }
+.cal-coch { font-style: normal; margin-left: 2px; color: var(--ciano); font-weight: 700; }
 .cal-verde { background: color-mix(in srgb, var(--verde) 16%, transparent); border-color: color-mix(in srgb, var(--verde) 35%, transparent); }
 .cal-amarelo { background: color-mix(in srgb, var(--amarelo) 16%, transparent); border-color: color-mix(in srgb, var(--amarelo) 38%, transparent); }
 .cal-vermelho { background: color-mix(in srgb, var(--vermelho) 16%, transparent); border-color: color-mix(in srgb, var(--vermelho) 38%, transparent); }

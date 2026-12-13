@@ -9,13 +9,14 @@ import { metas, registroPorData, salvarRegistro } from './armazenamento.js';
 import { icone } from './icones.js';
 import { $, $$, aviso, celebrar } from './ui.js';
 
-export function montarNoite(horaDormir, horaAcordar, { sensacao = null, base = D.hojeISO(), dataDormir: dataFixa = null } = {}) {
+export function montarNoite(horaDormir, horaAcordar, { sensacao = null, base = D.hojeISO(), dataDormir: dataFixa = null, tipo = 'noite' } = {}) {
   const hd = D.lerHora(horaDormir), ha = D.lerHora(horaAcordar);
   if (hd === null || ha === null) return { ok: false, erros: ['Informe os dois horários (ex.: 23:00 e 07:00).'] };
   const dataDormir = dataFixa || (hd >= 12 * 60 ? D.somarDias(base, -1) : base);
   const dataAcordar = ha > hd ? dataDormir : D.somarDias(dataDormir, 1);
-  const lat = metas().latencia;
-  const r = { dataDormir, horaDormir: D.paraHora(hd), dataAcordar, horaAcordar: D.paraHora(ha), latencia: lat, despertares: null, tempoAcordado: null, sensacao, obs: '' };
+  const cochilo = tipo === 'cochilo';
+  const lat = cochilo ? 0 : metas().latencia; // cochilo: sem desconto até a pessoa dizer o tempo
+  const r = { tipo: cochilo ? 'cochilo' : 'noite', dataDormir, horaDormir: D.paraHora(hd), dataAcordar, horaAcordar: D.paraHora(ha), latencia: lat, despertares: null, tempoAcordado: null, sensacao, obs: '' };
   return { ok: true, registro: r, efetivo: C.efetivo(r), naCama: C.naCama(r) };
 }
 

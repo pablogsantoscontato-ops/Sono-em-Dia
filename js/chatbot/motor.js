@@ -210,6 +210,12 @@ const RESPOSTAS = {
       const u = d.ultimo;
       if (!u) return SEM_DADOS;
       const e = C.efetivo(u), diff = e - d.meta;
+      const vsMeta = `Isso está ${diff >= 0 ? h(diff) + ' acima' : h(-diff) + ' abaixo'} da sua meta de ${h(d.meta)}.`;
+      if (u.itens) {
+        const nc = u.cochilos.length, coch = `${nc === 1 ? 'um cochilo' : `${nc} cochilos`} de ${h(u.minCochilos)}`;
+        if (!u.noite) return `Em ${D.fmtData(u.dataDormir)} você registrou só ${coch}. ${vsMeta}`;
+        return `Na noite de ${D.fmtData(u.dataDormir)} você deitou às ${u.noite.horaDormir} e acordou às ${u.noite.horaAcordar}: cerca de ${h(u.minNoite)} de sono. Com ${coch}, foram ${h(e)} no dia. ${vsMeta}`;
+      }
       return `Na noite de ${D.fmtData(u.dataDormir)} você deitou às ${u.horaDormir} e acordou às ${u.horaAcordar}: ${h(C.naCama(u))} na cama e cerca de ${h(e)} de sono efetivo. Isso está ${diff >= 0 ? h(diff) + ' acima' : h(-diff) + ' abaixo'} da sua meta de ${h(d.meta)}.`;
     }
     const s = d.semana;
@@ -357,6 +363,15 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   if (!p) return false;
   const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir)$/.test(n);
   const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter|corrigir|corrige|errado)$/.test(n);
+  // Trocar noite ↔ cochilo antes de salvar ("É um cochilo", "foi uma noite", "cochilo").
+  const troca = /^(?:(?:e|foi|era|na verdade|nao,?)\s*)?(?:(?:e|foi|era)\s+)?(?:um |uma )?(cochilo|soneca|noite)$/.exec(n);
+  if (troca && p.tipo === 'acao' && p.acao === 'registrar') {
+    marcarUsado(p.msg);
+    estado.pendente = null;
+    const d = p.dados;
+    aplicarComando({ tipo: 'registrar', horaDormir: d.horaDormir, horaAcordar: d.horaAcordar, dataDormir: d.dataDormir, sensacao: d.sensacao, cochilo: troca[1] !== 'noite' });
+    return true;
+  }
   if (!viaBotao && !ehSim && !ehNao) return false;
   if ((p.tipo === 'completar' || p.tipo === 'latencia') && !ehNao) return false;
   marcarUsado(p.msg);
@@ -433,7 +448,7 @@ function aplicarComando(cmd) {
     estado.pendente = { tipo: 'apagarTudo', msg: m.id };
     salvarHistorico();
   } else if (p.confirmar) {
-    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
+    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, ...(p.extras || []), { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
     estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
     salvarHistorico();
   } else {
@@ -470,7 +485,7 @@ function receberLatencia(texto) {
   }
   const dados = { ...p.dados, latencia: min };
   const ef = C.efetivo(dados);
-  const m = adicionar('bot', `Entendi: ${min === 0 ? 'você dormiu na hora' : `${min < 60 ? `${min} ${min === 1 ? 'minuto' : 'minutos'}` : D.fmtDur(min)} para pegar no sono`}. Com isso, foram cerca de ${D.fmtDur(ef)} de sono na noite de ${D.fmtData(dados.dataDormir)} (${dados.horaDormir} → ${dados.horaAcordar}). Está correto?`,
+  const m = adicionar('bot', `Entendi: ${min === 0 ? 'você dormiu na hora' : `${min < 60 ? `${min} ${min === 1 ? 'minuto' : 'minutos'}` : D.fmtDur(min)} para pegar no sono`}. Com isso, foram cerca de ${D.fmtDur(ef)} de sono ${C.ehCochilo(dados) ? 'no cochilo' : 'na noite'} de ${D.fmtData(dados.dataDormir)} (${dados.horaDormir} → ${dados.horaAcordar}). Está correto?`,
     [{ rotulo: 'Correto', tipo: 'sim' }, { rotulo: 'Corrigir', tipo: 'nao' }]);
   estado.pendente = { tipo: 'acao', acao: 'registrar', dados, latenciaOk: true, msg: m.id };
   salvarHistorico();
@@ -480,12 +495,13 @@ function receberLatencia(texto) {
 function completarNoite(texto) {
   const p = estado.pendente;
   const d = p.dados || {};
-  const faltando = d.duracao ? { duracao: d.duracao, dia: d.dia } : p.falta === 'horaAcordar' ? { horaDormir: d.horaDormir, dia: d.dia } : { horaAcordar: d.horaAcordar, dia: d.dia };
+  const base = { dia: d.dia, cochilo: !!d.cochilo };
+  const faltando = d.duracao ? { duracao: d.duracao, ...base } : p.falta === 'horaAcordar' ? { horaDormir: d.horaDormir, ...base } : { horaAcordar: d.horaAcordar, ...base };
   const r = interpretarNoite(texto, { agora: D.agora().hora, faltando });
   if (!r || r.tipo !== 'registrar') return false;
   marcarUsado(p.msg);
   estado.pendente = null;
-  return aplicarComando({ tipo: 'registrar', horaDormir: r.horaDormir, horaAcordar: r.horaAcordar, dia: r.dia, sensacao: r.sensacao });
+  return aplicarComando({ tipo: 'registrar', horaDormir: r.horaDormir, horaAcordar: r.horaAcordar, dia: r.dia, sensacao: r.sensacao, cochilo: !!r.cochilo });
 }
 
 /** Resposta ao pedido de apagar tudo: só "Eu confirmo" (exato) apaga; qualquer outra coisa cancela. */
@@ -576,7 +592,7 @@ export function clicarBotao(msgId, indice) {
 
 /* Sugestões agrupadas por tópico do site: ficam atrás de um único botão "Sugestões". */
 export const TOPICOS_SUGESTOES = [
-  { id: 'registrar', titulo: 'Registrar uma noite', icone: 'registrar', itens: ['Dormi às 23:00 e acordei às 07:00', 'Hoje, das 05:00 até agora', 'Ontem, das 22:00 às 03:00', 'Acordei às 09:00 e dormi à 01:00', 'Apagar o último registro'] },
+  { id: 'registrar', titulo: 'Registrar noite ou cochilo', icone: 'registrar', itens: ['Dormi às 23:00 e acordei às 07:00', 'Hoje, das 05:00 até agora', 'Ontem, das 22:00 às 03:00', 'Cochilei das 14:00 às 14:40', 'Acordei às 09:00 e dormi à 01:00', 'Apagar o último registro'] },
   { id: 'sono', titulo: 'Meu sono', icone: 'estatisticas', itens: ['Quantas horas dormi esta semana?', 'Quanto dormi ontem?', 'Qual o total do mês?', 'Como está minha evolução?', 'Estou dormindo bem?'] },
   { id: 'metas', titulo: 'Metas', icone: 'metas', itens: ['Estou conseguindo atingir minha meta?', 'Mudar minha meta para 8 horas'] },
   { id: 'horarios', titulo: 'Planejar horários', icone: 'planejador', itens: ['Se eu dormir agora e precisar acordar em 6 horas?', 'Que horas devo dormir para acordar às 07:00?'] },

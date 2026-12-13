@@ -15,10 +15,54 @@ export function memo(chave, fn) {
 }
 
 /* ---------- Por registro ---------- */
-export const naCama = (r) => D.duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar);
-/** Duração efetiva estimada = na cama − tempo para adormecer − tempo acordado (apenas o que foi informado). */
-export const efetivo = (r) => naCama(r) - (r.latencia || 0) - (r.tempoAcordado || 0);
+const naCamaUm = (r) => D.duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar);
+const efetivoUm = (r) => naCamaUm(r) - (r.latencia || 0) - (r.tempoAcordado || 0);
+/** Tempo na cama. Num dia com cochilos (ver dias()), soma noite + cochilos. */
+export const naCama = (r) => (r.itens ? r.naCamaTotal : naCamaUm(r));
+/** Duração efetiva estimada = na cama − tempo para adormecer − tempo acordado (apenas o que foi informado).
+ *  Num dia com cochilos, soma noite + cochilos. */
+export const efetivo = (r) => (r.itens ? r.efetivoTotal : efetivoUm(r));
 export const semDescontos = (r) => r.latencia === null && r.tempoAcordado === null;
+export const ehCochilo = (r) => !!r && r.tipo === 'cochilo';
+export const TIPOS = { noite: 'Noite', cochilo: 'Cochilo' };
+export const rotuloTipo = (r) => (ehCochilo(r) ? 'Cochilo' : 'Noite');
+
+/* ---------- Dias: noite + cochilos do mesmo dia somados ----------
+   O dia é o dia em que a pessoa deitou (00:00–00:00, Brasília).
+   Dia com só uma noite e nenhum cochilo usa o próprio registro (nada é copiado).
+   Dia com cochilos vira um objeto com os campos da noite (horários, sensação…)
+   e o sono do dia inteiro em efetivoTotal/naCamaTotal.
+   soCochilo = true quando o dia não tem noite: fica fora das médias de horário. */
+export function agruparDias(lista) {
+  const out = [];
+  let i = 0;
+  while (i < lista.length) {
+    let j = i + 1;
+    while (j < lista.length && lista[j].dataDormir === lista[i].dataDormir) j++;
+    if (j - i === 1 && !ehCochilo(lista[i])) out.push(lista[i]);
+    else {
+      const itens = lista.slice(i, j);
+      const noite = itens.find((r) => !ehCochilo(r));
+      const cochilos = itens.filter(ehCochilo);
+      const base = noite || cochilos[0];
+      const minCochilos = cochilos.reduce((a, r) => a + efetivoUm(r), 0);
+      out.push({
+        ...base, itens, noite: noite || null, cochilos, soCochilo: !noite,
+        minCochilos, minNoite: noite ? efetivoUm(noite) : 0,
+        efetivoTotal: itens.reduce((a, r) => a + efetivoUm(r), 0),
+        naCamaTotal: itens.reduce((a, r) => a + naCamaUm(r), 0),
+      });
+    }
+    i = j;
+  }
+  return out;
+}
+/** Todos os dias registrados, em ordem. Recalcula só quando os dados mudam. */
+export const dias = () => memo('dias', () => agruparDias(registros()));
+/** Minutos de cochilo de um dia (0 se não teve). */
+export const minCochilos = (d) => (d && d.itens ? d.minCochilos : ehCochilo(d) ? efetivoUm(d) : 0);
+/** Dias que têm noite (para médias de horário de dormir/acordar). */
+const comNoite = (lista) => lista.filter((r) => !r.soCochilo && !ehCochilo(r));
 export const metaMin = () => Math.round(metas().metaHoras * 60);
 
 export const SENSACOES = [
@@ -48,7 +92,7 @@ function primeiroIndice(lista, iso) {
   return lo;
 }
 export function noPeriodo(ini, fim) {
-  const lista = registros();
+  const lista = dias();
   if (!lista.length || ini > fim) return [];
   return lista.slice(primeiroIndice(lista, ini), primeiroIndice(lista, D.somarDias(fim, 1)));
 }
@@ -81,7 +125,8 @@ function desvio(vals) {
 }
 
 /** Regularidade 0–100 a partir do desvio-padrão dos horários de dormir e acordar. */
-export function regularidade(lista) {
+export function regularidade(todos) {
+  const lista = comNoite(todos);
   if (lista.length < 3) return { score: null, desvioDormir: null, desvioAcordar: null, rotulo: 'Dados insuficientes' };
   const dd = desvio(lista.map((r) => normDormir(r.horaDormir)));
   const da = desvio(lista.map((r) => D.lerHora(r.horaAcordar)));
@@ -91,7 +136,8 @@ export function regularidade(lista) {
   return { score, desvioDormir: dd, desvioAcordar: da, rotulo };
 }
 
-export function mediaHorarios(lista) {
+export function mediaHorarios(todos) {
+  const lista = comNoite(todos);
   if (!lista.length) return null;
   const d = lista.reduce((a, r) => a + normDormir(r.horaDormir), 0) / lista.length;
   const a = lista.reduce((s, r) => s + D.lerHora(r.horaAcordar), 0) / lista.length;
@@ -108,7 +154,7 @@ export function indicadores() {
     const lista7 = noPeriodo(s7.ini, s7.fim);
     const listaAnt = noPeriodo(ant.ini, ant.fim);
     const r7 = resumo(lista7, meta), rAnt = resumo(listaAnt, meta);
-    const todos = registros();
+    const todos = dias();
     const ultimo = todos.length ? todos[todos.length - 1] : null;
     const mes = totalMes(hoje);
     const evolucao = r7.media !== null && rAnt.media !== null ? r7.media - rAnt.media : null;
@@ -132,13 +178,13 @@ export function totalMes(isoQualquer) {
 
 /** Sequência atual de noites consecutivas atingindo a meta (termina hoje ou ontem). */
 export function sequencia(meta = metaMin()) {
-  const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+  const mapa = new Map(dias().map((r) => [r.dataDormir, r]));
   let dia = D.hojeISO();
   if (!mapa.has(dia)) dia = D.somarDias(dia, -1);
   let n = 0;
   while (mapa.has(dia) && efetivo(mapa.get(dia)) >= meta) { n++; dia = D.somarDias(dia, -1); }
   let melhor = 0, atual = 0, anterior = null;
-  for (const r of registros()) {
+  for (const r of dias()) {
     const ok = efetivo(r) >= meta;
     if (ok && anterior && D.diferencaDias(anterior, r.dataDormir) === 1 && atual > 0) atual++;
     else atual = ok ? 1 : 0;
@@ -188,7 +234,8 @@ function montarBaldes(ini, fim, modo) {
   baldes.forEach((b) => {
     const rs = resumo(b.itens);
     const h = mediaHorarios(b.itens);
-    Object.assign(b, { n: b.itens.length, media: rs.media, total: rs.total, dormir: h && h.dormir, acordar: h && h.acordar, sensacao: rs.mediaSensacao });
+    const coch = b.itens.reduce((a, r) => a + minCochilos(r), 0);
+    Object.assign(b, { n: b.itens.length, mediaCochilo: b.itens.length ? coch / b.itens.length : null, temCochilo: coch > 0, media: rs.media, total: rs.total, dormir: h && h.dormir, acordar: h && h.acordar, sensacao: rs.mediaSensacao });
   });
   return { baldes, lista };
 }
@@ -212,6 +259,18 @@ export function distribuicao(lista, meta = metaMin()) {
   const c = { 'muito-abaixo': 0, abaixo: 0, dentro: 0, acima: 0 };
   lista.forEach((r) => { c[classificar(efetivo(r), meta)]++; });
   return c;
+}
+
+/** Cochilos de uma lista de dias: quantos, total e média por cochilo (minutos). */
+export function resumoCochilos(lista) {
+  let n = 0, total = 0, diasCom = 0;
+  for (const d of lista) {
+    const cs = d.itens ? d.cochilos : ehCochilo(d) ? [d] : [];
+    if (!cs.length) continue;
+    diasCom++; n += cs.length;
+    total += cs.reduce((a, r) => a + efetivoUm(r), 0);
+  }
+  return { n, total, diasCom, media: n ? total / n : null };
 }
 
 export function contagemSensacao(lista) {

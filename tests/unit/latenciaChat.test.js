@@ -11,7 +11,7 @@ mock.module('../../js/armazenamento.js', {
   namedExports: {
     registros: () => [], metas: () => ({ metaHoras: 8, horaDormir: '23:00', horaAcordar: '07:00', latencia: 15 }), getRevisao: () => 0,
     lerBruto: () => conversa, gravarBruto: (_k, txt) => { conversa = txt; }, removerBruto: () => { conversa = null; },
-    apagarTudo() {}, salvarMetas: () => ({ ok: true }), registroPorData: () => null, excluirRegistro() {},
+    apagarTudo() {}, salvarMetas: () => ({ ok: true }), registroPorData: () => null, registrosDoDia: () => [], sobreposto: () => null, excluirRegistro() {},
     salvarRegistro: (r) => { salvos.push(r); return { ok: true, registro: { id: 'x', ...r } }; },
     prefs: () => ({}), salvarPrefs: () => ({}),
   },
