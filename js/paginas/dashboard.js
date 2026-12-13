@@ -9,7 +9,7 @@ import { graficoSobDemanda, cores, gradienteArea, corClasse, htmlVazio, hexAlpha
 import { faixaNoiteHTML } from '../componentes/faixaNoite.js';
 
 function saudacao() {
-  const h = new Date().getHours();
+  const h = D.agora().h;
   if (h >= 5 && h < 12) return { txt: 'Bom dia', ic: 'sol', frase: 'Que tal registrar como foi a sua noite?' };
   if (h >= 12 && h < 18) return { txt: 'Boa tarde', ic: 'sol', frase: 'Um bom sono começa com uma rotina tranquila à noite.' };
   return { txt: 'Boa noite', ic: 'lua', frase: 'Hora de desacelerar. Seu sono agradece.' };

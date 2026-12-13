@@ -40,7 +40,7 @@ async function criarPainel() {
       <div class="mp-menu-wrap">
         <button type="button" class="btn-icone" data-a="menu" title="Mais opções" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">${icone('pontos')}</button>
         <div class="mp-menu" role="menu" hidden>
-          <button type="button" role="menuitem" data-a="limpar">${icone('vassoura')} Limpar conversa</button>
+          <button type="button" role="menuitem" data-a="limpar">${icone('lixo')} Limpar conversa</button>
           <a role="menuitem" href="#assistente" data-a="pagina">${icone('assistente')} Abrir na página do assistente</a>
           <button type="button" role="menuitem" data-a="ocultar">${icone('olhoFechado')} Ocultar o mascote</button>
         </div>
