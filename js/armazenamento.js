@@ -9,7 +9,7 @@
    cada alteração é enviada ao servidor pela fila de sincronização (servicos/sincronizacao.js).
    As funções públicas são as mesmas da versão anterior, então páginas e assistente não mudaram.
    ========================================================== */
-import { lerData, lerHora, dataValida, horaValida, duracaoMin, INAUGURACAO, INAUGURACAO_BR } from './datas.js';
+import { lerData, lerHora, dataValida, horaValida, duracaoMin, minutosAbs, somarDias, INAUGURACAO, INAUGURACAO_BR } from './datas.js';
 import * as B from './servicos/banco.js';
 import * as S from './servicos/sincronizacao.js';
 import * as Cache from './servicos/cacheLocal.js';
@@ -43,10 +43,35 @@ function notificar(tipo) { revisao++; ouvintes.forEach((fn) => { try { fn(tipo);
 export const usuarioAtual = () => usuario;
 export const dadosCarregados = () => carregado;
 
+/* Um dia pode ter uma noite e vários cochilos. indicePorData guarda só as noites;
+   indiceDia guarda tudo o que começou naquele dia. Ordem: data, depois horário de deitar. */
+let indiceDia = new Map();
+export const ehCochilo = (r) => !!r && r.tipo === 'cochilo';
+/** Chave que identifica um registro sem o id: noite = data; cochilo = data + horário. */
+export const chaveRegistro = (r) => (ehCochilo(r) ? `c:${r.dataDormir}:${r.horaDormir}` : `n:${r.dataDormir}`);
+const ordem = (a, b) => a.dataDormir.localeCompare(b.dataDormir) || a.horaDormir.localeCompare(b.horaDormir) || (ehCochilo(a) ? 1 : 0) - (ehCochilo(b) ? 1 : 0);
 function reindexar() {
-  cacheRegistros.sort((a, b) => a.dataDormir.localeCompare(b.dataDormir));
-  indicePorData = new Map(cacheRegistros.map((r) => [r.dataDormir, r]));
-  indicePorId = new Map(cacheRegistros.map((r) => [r.id, r]));
+  cacheRegistros.sort(ordem);
+  indicePorData = new Map(); indiceDia = new Map(); indicePorId = new Map();
+  for (const r of cacheRegistros) {
+    if (!ehCochilo(r)) indicePorData.set(r.dataDormir, r);
+    const l = indiceDia.get(r.dataDormir); if (l) l.push(r); else indiceDia.set(r.dataDormir, [r]);
+    indicePorId.set(r.id, r);
+  }
+}
+/** Início e fim absolutos (minutos) de um registro. */
+const faixa = (r) => { const i = minutosAbs(r.dataDormir, r.horaDormir); return [i, i + duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar)]; };
+/** Outro registro cujo horário se cruza com o de r (o próprio r e `ignorar` não contam). */
+export function sobreposto(r, ignorar = null) {
+  const [i, f] = faixa(r);
+  for (let k = -1; k <= 1; k++) {
+    for (const o of indiceDia.get(somarDias(r.dataDormir, k)) || []) {
+      if (o.id === r.id || o.id === ignorar) continue;
+      const [oi, of] = faixa(o);
+      if (oi < f && i < of) return o;
+    }
+  }
+  return null;
 }
 
 /* ---------- Carregamento da conta ---------- */
@@ -121,7 +146,7 @@ export async function excluirConta() {
 }
 
 function aplicarOperacaoLocal(op) {
-  if (op.tipo === 'upsert') { cacheRegistros = cacheRegistros.filter((r) => r.id !== op.registro.id && r.dataDormir !== op.registro.dataDormir); cacheRegistros.push(op.registro); }
+  if (op.tipo === 'upsert') { const ch = chaveRegistro(op.registro); cacheRegistros = cacheRegistros.filter((r) => r.id !== op.registro.id && chaveRegistro(r) !== ch); cacheRegistros.push(op.registro); }
   else if (op.tipo === 'delete') cacheRegistros = cacheRegistros.filter((r) => r.id !== op.id);
   else if (op.tipo === 'limpar') cacheRegistros = [];
   else if (op.tipo === 'perfil') {
@@ -142,7 +167,10 @@ function aoRejeitar(lote, erro) {
 
 /* ---------- Registros ---------- */
 export function registros() { return cacheRegistros; }
+/** A noite (não o cochilo) do dia em que a pessoa deitou. */
 export const registroPorData = (iso) => indicePorData.get(iso) || null;
+/** Tudo o que foi registrado no dia (noite e cochilos), em ordem de horário. */
+export const registrosDoDia = (iso) => (indiceDia.get(iso) || []).slice();
 export const registroPorId = (id) => indicePorId.get(id) || null;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -162,6 +190,8 @@ const numOuNull = (v, max) => {
 export function validarRegistro(r) {
   const erros = [];
   if (!r || typeof r !== 'object') return { ok: false, erros: ['Registro inválido.'] };
+  const tipo = r.tipo === 'cochilo' ? 'cochilo' : 'noite';
+  if (r.tipo !== undefined && r.tipo !== null && r.tipo !== 'noite' && r.tipo !== 'cochilo') erros.push('Tipo de sono inválido (use noite ou cochilo).');
   if (!dataValida(r.dataDormir)) erros.push('Data em que foi dormir inválida.');
   else if (r.dataDormir < INAUGURACAO) erros.push(`O Sono em Dia começou em ${INAUGURACAO_BR}. Registre noites a partir dessa data.`);
   if (!horaValida(r.horaDormir)) erros.push('Horário em que foi dormir inválido.');
@@ -179,6 +209,7 @@ export function validarRegistro(r) {
     const naCama = duracaoMin(r.dataDormir, r.horaDormir, r.dataAcordar, r.horaAcordar);
     if (naCama <= 0) erros.push('O horário de acordar precisa ser depois do horário de dormir.');
     else if (naCama > 24 * 60) erros.push('O intervalo entre dormir e acordar passa de 24 horas.');
+    else if (tipo === 'cochilo' && naCama > 8 * 60) erros.push('Um cochilo pode ter no máximo 8 horas. Se foi mais, registre como noite.');
     else if ((latencia || 0) + (tempoAcordado || 0) >= naCama) erros.push('Os tempos descontados são maiores que o tempo na cama.');
   }
   if (erros.length) return { ok: false, erros };
@@ -186,7 +217,7 @@ export function validarRegistro(r) {
     ok: true, erros,
     registro: {
       id: typeof r.id === 'string' && UUID.test(r.id) ? r.id : novoId(),
-      dataDormir: r.dataDormir, horaDormir: r.horaDormir, dataAcordar: r.dataAcordar, horaAcordar: r.horaAcordar,
+      tipo, dataDormir: r.dataDormir, horaDormir: r.horaDormir, dataAcordar: r.dataAcordar, horaAcordar: r.horaAcordar,
       latencia, despertares, tempoAcordado, sensacao,
       obs: typeof r.obs === 'string' ? r.obs.slice(0, 500) : '',
       demo: !!r.demo,
@@ -196,12 +227,18 @@ export function validarRegistro(r) {
   };
 }
 
-/** Salva (cria ou edita). Impede duas noites na mesma data. A tela atualiza na hora; o envio segue em segundo plano. */
+const br = (iso) => iso.split('-').reverse().join('/');
+/** Salva (cria ou edita). Uma noite por data; cochilos à vontade, mas sem cruzar horários
+ *  com outro registro. A tela atualiza na hora; o envio segue em segundo plano. */
 export function salvarRegistro(dados) {
   const v = validarRegistro(dados);
   if (!v.ok) return v;
-  const dup = indicePorData.get(v.registro.dataDormir);
-  if (dup && dup.id !== dados.id) return { ok: false, duplicado: dup, erros: ['Já existe um registro para a noite de ' + v.registro.dataDormir.split('-').reverse().join('/') + '.'] };
+  if (!ehCochilo(v.registro)) {
+    const dup = indicePorData.get(v.registro.dataDormir);
+    if (dup && dup.id !== dados.id) return { ok: false, duplicado: dup, erros: ['Já existe uma noite registrada em ' + br(v.registro.dataDormir) + '. Se foi um cochilo, escolha "Cochilo".'] };
+  }
+  const cruza = sobreposto({ ...v.registro, id: dados.id || v.registro.id });
+  if (cruza) return { ok: false, sobreposto: cruza, erros: [`Esse horário cruza com ${ehCochilo(cruza) ? 'o cochilo' : 'a noite'} de ${br(cruza.dataDormir)} (${cruza.horaDormir} → ${cruza.horaAcordar}).`] };
   const anterior = dados.id ? indicePorId.get(dados.id) : null;
   if (anterior) { v.registro.id = anterior.id; v.registro.criadoEm = anterior.criadoEm; }
   cacheRegistros = cacheRegistros.filter((r) => r.id !== v.registro.id);
@@ -233,10 +270,12 @@ export const temDemonstracao = () => cacheRegistros.some((r) => r.demo);
 export function adicionarVarios(lista) {
   let n = 0;
   for (const r of lista) {
-    if (indicePorData.has(r.dataDormir)) continue;
     const v = validarRegistro({ ...r, id: undefined });
     if (!v.ok) continue;
-    cacheRegistros.push(v.registro); indicePorData.set(v.registro.dataDormir, v.registro);
+    if ((!ehCochilo(v.registro) && indicePorData.has(v.registro.dataDormir)) || sobreposto(v.registro)) continue;
+    cacheRegistros.push(v.registro); indicePorId.set(v.registro.id, v.registro);
+    if (!ehCochilo(v.registro)) indicePorData.set(v.registro.dataDormir, v.registro);
+    const l = indiceDia.get(v.registro.dataDormir); if (l) l.push(v.registro); else indiceDia.set(v.registro.dataDormir, [v.registro]);
     S.salvarRegistroRemoto(v.registro); n++;
   }
   reindexar();
@@ -338,13 +377,13 @@ export function exportarBackup() {
 }
 /** Planilha CSV (abre no Excel / Google Planilhas). Separador ";" e BOM para acentos. */
 export function exportarCSV(calcular) {
-  const cab = ['Noite (data)', 'Dormiu às', 'Data ao acordar', 'Acordou às', 'Min. para pegar no sono', 'Despertares', 'Min. acordado à noite', 'Sensação (1-5)', 'Horas na cama', 'Horas de sono', 'Observação'];
+  const cab = ['Noite (data)', 'Dormiu às', 'Data ao acordar', 'Acordou às', 'Min. para pegar no sono', 'Despertares', 'Min. acordado à noite', 'Sensação (1-5)', 'Horas na cama', 'Horas de sono', 'Observação', 'Tipo'];
   const q = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const br = (iso) => iso.split('-').reverse().join('/');
   const hh = (min) => (min / 60).toFixed(2).replace('.', ',');
   const linhas = registros().map((r) => {
     const c = calcular(r);
-    return [br(r.dataDormir), r.horaDormir, br(r.dataAcordar), r.horaAcordar, r.latencia, r.despertares, r.tempoAcordado, r.sensacao, hh(c.naCama), hh(c.efetivo), r.obs].map(q).join(';');
+    return [br(r.dataDormir), r.horaDormir, br(r.dataAcordar), r.horaAcordar, r.latencia, r.despertares, r.tempoAcordado, r.sensacao, hh(c.naCama), hh(c.efetivo), r.obs, ehCochilo(r) ? 'Cochilo' : 'Noite'].map(q).join(';');
   });
   return '\ufeff' + [cab.join(';'), ...linhas].join('\r\n');
 }
@@ -355,12 +394,12 @@ export function analisarBackup(obj) {
     return { ok: false, erro: 'Arquivo não reconhecido. Use um backup exportado pelo Sono em Dia.' };
   }
   const validos = [], rejeitados = [];
-  const datas = new Set();
+  const chaves = new Set();
   obj.registros.forEach((r, i) => {
     const v = validarRegistro(r);
     if (!v.ok) rejeitados.push({ linha: i + 1, data: r && r.dataDormir, motivo: v.erros[0] });
-    else if (datas.has(v.registro.dataDormir)) rejeitados.push({ linha: i + 1, data: r.dataDormir, motivo: 'Noite duplicada no arquivo.' });
-    else { datas.add(v.registro.dataDormir); validos.push(v.registro); }
+    else if (chaves.has(chaveRegistro(v.registro))) rejeitados.push({ linha: i + 1, data: r.dataDormir, motivo: ehCochilo(v.registro) ? 'Cochilo duplicado no arquivo.' : 'Noite duplicada no arquivo.' });
+    else { chaves.add(chaveRegistro(v.registro)); validos.push(v.registro); }
   });
   return { ok: true, validos, rejeitados, metas: obj.metas, prefs: obj.prefs, dicas: obj.dicas, chat: obj.chat };
 }
@@ -370,14 +409,14 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     cacheRegistros = [];
     S.limparRegistrosRemoto();
   }
-  const porData = new Map(cacheRegistros.map((r) => [r.dataDormir, r]));
+  const porChave = new Map(cacheRegistros.map((r) => [chaveRegistro(r), r]));
   for (const r of analise.validos) {
-    const ex = porData.get(r.dataDormir);
+    const ex = porChave.get(chaveRegistro(r));
     const novo = { ...r, id: ex ? ex.id : (UUID.test(r.id) && !indicePorId.has(r.id) ? r.id : novoId()) };
-    porData.set(r.dataDormir, novo);
+    porChave.set(chaveRegistro(r), novo);
     S.salvarRegistroRemoto(novo);
   }
-  cacheRegistros = [...porData.values()];
+  cacheRegistros = [...porChave.values()];
   reindexar();
   if (analise.metas && typeof analise.metas === 'object') {
     const m = { ...METAS_PADRAO, ...analise.metas };

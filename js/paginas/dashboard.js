@@ -7,6 +7,7 @@ import { esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio
 import { cardRegistroRapido, noitePassadaRegistrada } from '../registroRapido.js';
 import { graficoSobDemanda, cores, gradienteArea, corClasse, htmlVazio, hexAlpha } from '../graficos.js';
 import { faixaNoiteHTML } from '../componentes/faixaNoite.js';
+import { cochilosHTML } from '../componentes/diaSono.js';
 
 function saudacao() {
   const h = D.agora().h;
@@ -45,7 +46,7 @@ export function montar(el) {
 
   // Série dos últimos 7 dias (para sparklines)
   const dias7 = Array.from({ length: 7 }, (_, i) => D.somarDias(hoje, i - 6)).filter((d) => d >= D.INAUGURACAO);
-  const mapa = new Map(registros().map((r) => [r.dataDormir, r]));
+  const mapa = new Map(C.dias().map((r) => [r.dataDormir, r])); // noite + cochilos do dia somados
   const serie7 = dias7.map((d) => (mapa.has(d) ? C.efetivo(mapa.get(d)) : null));
   const serie14 = Array.from({ length: 14 }, (_, i) => { const d = D.somarDias(hoje, i - 13); return mapa.has(d) ? C.efetivo(mapa.get(d)) : null; });
   const serieDormir = Array.from({ length: 14 }, (_, i) => { const d = D.somarDias(hoje, i - 13); return mapa.has(d) ? C.normDormir(mapa.get(d).horaDormir) : null; });
@@ -64,6 +65,7 @@ export function montar(el) {
     </div>
     <div class="ola-acoes">
       <a class="btn btn-primario" href="#registrar?novo=1">${icone('plus')} Registrar noite</a>
+      <a class="btn btn-sec" href="#registrar?novo=1&tipo=cochilo">${icone('zzz')} Registrar cochilo</a>
       <a class="btn btn-sec" href="#planejador?aba=calculadora">${icone('planejador')} Calculadora</a>
       ${botaoAjuda('dashboard')}
     </div>
@@ -73,8 +75,9 @@ export function montar(el) {
   <section class="heroi card entra" aria-labelledby="heroi-tit">
     ${u ? `<div class="heroi-topo">
         <div>
-          <h2 class="heroi-rot" id="heroi-tit">Última noite registrada, ${esc(D.fmtDataMedia(u.dataDormir))}</h2>
-          <p class="heroi-dur"><b>${D.fmtDur(ef)}</b> <span>de sono estimado</span></p>
+          <h2 class="heroi-rot" id="heroi-tit">${u.soCochilo ? 'Último dia registrado' : 'Última noite registrada'}, ${esc(D.fmtDataMedia(u.dataDormir))}</h2>
+          <p class="heroi-dur"><b>${D.fmtDur(ef)}</b> <span>${u.itens ? 'de sono no dia' : 'de sono estimado'}</span></p>
+          ${u.itens ? cochilosHTML(u) : ''}
           <p class="heroi-sub">${D.fmtDur(C.naCama(u))} na cama${C.semDescontos(u) ? ' · <span class="pilula amarelo" title="Tempo para adormecer e tempo acordado não foram informados">sem descontos</span>' : ''}</p>
         </div>
         <div class="heroi-meta"><span class="heroi-pct cl-${C.classificar(ef, ind.meta)}"><b class="anel-num" data-n="${pctUltima}">${pctUltima}</b>%</span><small>da meta de ${D.fmtDur(ind.meta, true)}</small></div>
@@ -124,11 +127,11 @@ export function montar(el) {
   // Registros recentes
   const recentes = registros().slice(-5).reverse();
   $('#recentes', el).innerHTML = recentes.length ? `<ul class="lista-rec">${recentes.map((r) => {
-    const e = C.efetivo(r), cl = C.classificar(e);
+    const e = C.efetivo(r), cl = C.classificar(e), coch = C.ehCochilo(r);
     return `<li><a href="#registrar?id=${r.id}" class="rec-item">
       <span class="rec-dia"><b>${D.lerData(r.dataDormir).d}</b><small>${D.MESES_CURTOS[D.lerData(r.dataDormir).m - 1]}</small></span>
-      <span class="rec-info"><b>${D.fmtDur(e)}</b><small>${r.horaDormir} às ${r.horaAcordar}${r.demo ? ' · demonstração' : ''}</small>${faixaNoiteHTML({ dormir: r.horaDormir, acordar: r.horaAcordar, metaDormir: m.horaDormir, metaAcordar: m.horaAcordar, compacta: true })}</span>
-      <span class="pilula ${cl === 'dentro' || cl === 'acima' ? 'verde' : cl === 'abaixo' ? 'amarelo' : 'vermelho'}">${C.ROTULO_CLASSE[cl].replace(' da meta', '')}</span>
+      <span class="rec-info"><b>${D.fmtDur(e)}</b><small>${coch ? 'Cochilo · ' : ''}${r.horaDormir} às ${r.horaAcordar}${r.demo ? ' · demonstração' : ''}</small>${faixaNoiteHTML({ dormir: r.horaDormir, acordar: r.horaAcordar, metaDormir: m.horaDormir, metaAcordar: m.horaAcordar, compacta: true })}</span>
+      ${coch ? '<span class="pilula cochilo">Cochilo</span>' : `<span class="pilula ${cl === 'dentro' || cl === 'acima' ? 'verde' : cl === 'abaixo' ? 'amarelo' : 'vermelho'}">${C.ROTULO_CLASSE[cl].replace(' da meta', '')}</span>`}
     </a></li>`;
   }).join('')}</ul>` : '<p class="mini">Nenhum registro ainda.</p>';
 

@@ -81,7 +81,8 @@ test('impede duas noites na mesma data e valida horários', () => {
   const r0 = A.registros()[10];
   const dup = A.salvarRegistro({ ...r0, id: undefined });
   assert.equal(dup.ok, false);
-  assert.match(dup.erros[0], /Já existe um registro/);
+  assert.match(dup.erros[0], /Já existe uma noite/);
+  assert.ok(dup.duplicado);
   const ruim = A.validarRegistro({ dataDormir: '2027-01-01', horaDormir: '23:00', dataAcordar: '2027-01-01', horaAcordar: '22:00' });
   assert.equal(ruim.ok, false);
   const antes = A.validarRegistro({ dataDormir: '2025-01-01', horaDormir: '23:00', dataAcordar: '2025-01-02', horaAcordar: '07:00' });

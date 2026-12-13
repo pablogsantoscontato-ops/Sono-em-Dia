@@ -23,6 +23,7 @@ test('o bot entende cada sugestão de registro', () => {
     'Hoje, das 05:00 até agora': ['05:00', '08:47'],
     'Ontem, das 22:00 às 03:00': ['22:00', '03:00'],
     'Acordei às 09:00 e dormi à 01:00': ['01:00', '09:00'],
+    'Cochilei das 14:00 às 14:40': ['14:00', '14:40'],
   };
   for (const t of registrar) {
     const r = interpretarNoite(t, { agora: '08:47' });

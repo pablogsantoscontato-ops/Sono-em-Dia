@@ -6,6 +6,7 @@ export const METRICAS = [
   { id: 'curta', rotulo: 'Noite mais curta' },
   { id: 'meta', rotulo: 'Meta atingida' },
   { id: 'regularidade', rotulo: 'Regularidade' },
+  { id: 'cochilos', rotulo: 'Cochilos' },
   { id: 'evolucao', rotulo: 'Evolução' },
 ];
 export const CHAVE_AJUSTE_METRICAS = 'metricas_ocultas'; // chave na tabela ajustes (segue a conta)

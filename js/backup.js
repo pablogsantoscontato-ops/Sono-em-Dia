@@ -81,36 +81,38 @@ export function lerCSV(texto) {
   const regs = linhas.slice(1).map((l) => ({
     dataDormir: dataBR(l[0]), horaDormir: horaCSV(l[1]), dataAcordar: dataBR(l[2]), horaAcordar: horaCSV(l[3]),
     latencia: l[4], despertares: l[5], tempoAcordado: l[6], sensacao: l[7], obs: l[10] || '',
+    tipo: /^cochilo/i.test((l[11] || '').trim()) ? 'cochilo' : 'noite', // planilhas antigas não têm a coluna: viram noite
   }));
   const an = A.analisarBackup({ registros: regs });
   if (!an.ok) return an;
   an.formato = 'csv'; an.exportadoEm = null; an.versao = null;
   an.metas = undefined; an.prefs = undefined; an.dicas = undefined; an.chat = undefined;
-  // A planilha não traz IDs: reaproveita o ID da noite existente para não duplicar.
-  const porData = new Map(A.registros().map((r) => [r.dataDormir, r]));
-  an.validos.forEach((r) => { const ex = porData.get(r.dataDormir); if (ex) r.id = ex.id; });
+  // A planilha não traz IDs: reaproveita o ID do registro existente para não duplicar.
+  const porChave = new Map(A.registros().map((r) => [A.chaveRegistro(r), r]));
+  an.validos.forEach((r) => { const ex = porChave.get(A.chaveRegistro(r)); if (ex) r.id = ex.id; });
   return { ok: true, analise: an };
 }
 
 /* ---------- Prévia detalhada ---------- */
-const CAMPOS = ['horaDormir', 'dataAcordar', 'horaAcordar', 'latencia', 'despertares', 'tempoAcordado', 'sensacao', 'obs'];
+const CAMPOS = ['tipo', 'horaDormir', 'dataAcordar', 'horaAcordar', 'latencia', 'despertares', 'tempoAcordado', 'sensacao', 'obs'];
 const igual = (a, b) => CAMPOS.every((k) => (a[k] ?? null) === (b[k] ?? null) || (String(a[k] ?? '') === String(b[k] ?? '')));
 
 /** Compara o arquivo com o que já está no navegador. */
 export function detalharImportacao(an) {
-  const atuais = new Map(A.registros().map((r) => [r.dataDormir, r]));
+  const atuais = new Map(A.registros().map((r) => [A.chaveRegistro(r), r]));
   const novas = [], iguais = [], diferentes = [];
   an.validos.forEach((r) => {
-    const ex = atuais.get(r.dataDormir);
+    const ex = atuais.get(A.chaveRegistro(r));
     if (!ex) novas.push(r); else if (igual(r, ex)) iguais.push(r); else diferentes.push({ arquivo: r, atual: ex });
   });
   const datas = an.validos.map((r) => r.dataDormir).sort();
-  const efs = an.validos.map(C.efetivo);
+  const efs = C.agruparDias([...an.validos].sort((x, y) => (x.dataDormir + x.horaDormir).localeCompare(y.dataDormir + y.horaDormir))).map(C.efetivo);
   const media = efs.length ? Math.round(efs.reduce((s, x) => s + x, 0) / efs.length) : 0;
   const metaArq = an.metas && Number(an.metas.metaHoras) >= 3 ? Math.round(Number(an.metas.metaHoras) * 60) : C.metaMin();
   const naMeta = efs.filter((x) => x >= metaArq).length;
   const sens = an.validos.map((r) => r.sensacao).filter((x) => x);
-  const soEmAtual = [...atuais.keys()].filter((d) => !an.validos.some((r) => r.dataDormir === d)).length;
+  const doArquivo = new Set(an.validos.map(A.chaveRegistro));
+  const soEmAtual = [...atuais.keys()].filter((k) => !doArquivo.has(k)).length;
   const demo = an.validos.filter((r) => r.demo).length;
   return {
     total: an.validos.length, novas, iguais, diferentes, soEmAtual, demo,
@@ -122,7 +124,9 @@ export function detalharImportacao(an) {
 
 /** Resumo do que existe no backup, para mostrar antes de restaurar. */
 export function resumoBackup(an) {
-  const itens = [`${an.validos.length} ${an.validos.length === 1 ? 'noite registrada' : 'noites registradas'}`];
+  const nc = an.validos.filter((r) => r.tipo === 'cochilo').length, nn = an.validos.length - nc;
+  const itens = [`${nn} ${nn === 1 ? 'noite registrada' : 'noites registradas'}`];
+  if (nc) itens.push(`${nc} ${nc === 1 ? 'cochilo' : 'cochilos'}`);
   if (an.metas) itens.push('metas');
   if (an.prefs) itens.push('preferências');
   if (Array.isArray(an.dicas) && an.dicas.length) itens.push(`${an.dicas.length} ${an.dicas.length === 1 ? "dica" : "dicas"} em prática`);

@@ -4,7 +4,7 @@ import * as C from '../calculos.js';
 import { registros, metricasOcultas, salvarMetricasOcultas } from '../armazenamento.js';
 import { METRICAS, alternarMetrica } from '../metricas.js';
 
-const ICONES_METRICA = { media: 'lua', total: 'zzz', melhor: 'estrela', curta: 'menos', meta: 'metas', regularidade: 'relogio', evolucao: 'subir' };
+const ICONES_METRICA = { media: 'lua', total: 'zzz', melhor: 'estrela', curta: 'menos', meta: 'metas', regularidade: 'relogio', evolucao: 'subir', cochilos: 'zzz' };
 import { icone } from '../icones.js';
 import { $, $$, debounce, botaoAjuda, contar, aviso } from '../ui.js';
 import { graficoSobDemanda, cores, corClasse, htmlVazio, gradienteArea, hexAlpha } from '../graficos.js';
@@ -22,7 +22,7 @@ function maxBaldes() {
   const larg = g ? g.clientWidth : window.innerWidth;
   return Math.max(24, Math.min(MAX_BALDES, Math.floor((larg || 360) / 7)));
 }
-const TXT_MODO = { dia: 'Uma barra por noite', semana: 'Média por semana', mes: 'Média por mês', ano: 'Média por ano' };
+const TXT_MODO = { dia: 'Uma barra por dia (noite + cochilos)', semana: 'Média por semana', mes: 'Média por mês', ano: 'Média por ano' };
 let filtro = '30';
 let pers = null;
 let modoEsc = 'auto';
@@ -117,26 +117,34 @@ export function montar(el) {
       const ag = C.agrupar(ini, fim, modo(ini, fim));
       if (!ag.lista.length) return { vazio: htmlVazio('Sem registros neste período. Gráfico vazio significa que não há noites registradas entre essas datas.') };
       const c = cores(), meta = C.metaMin();
-      const vals = ag.baldes.map((b) => hrs(b.media));
+      // Com cochilos no período, a barra vira duas partes empilhadas: noite + cochilos (somam o sono do dia).
+      const temCochilo = ag.baldes.some((b) => b.temCochilo);
+      const coch = ag.baldes.map((b) => (b.media === null ? null : b.mediaCochilo || 0));
+      const vals = ag.baldes.map((b, i) => hrs(b.media === null ? null : temCochilo ? b.media - coch[i] : b.media));
+      const sets = [
+        { type: 'bar', label: temCochilo ? 'Noite' : ag.modo === 'dia' ? 'Horas dormidas' : 'Média do período', data: vals, stack: 'sono', backgroundColor: ag.baldes.map((b) => hexAlpha(corClasse(C.classificar(b.media, meta)) || c.grade, 0.85)), borderRadius: 6, maxBarThickness: 34, order: 2 },
+        { type: 'line', label: 'Meta', data: ag.baldes.map(() => hrs(meta)), stack: 'meta', borderColor: c.roxo2, borderDash: [6, 5], borderWidth: 2, pointRadius: 0, order: 1 },
+      ];
+      if (temCochilo) sets.splice(1, 0, { type: 'bar', label: 'Cochilos', data: coch.map(hrs), stack: 'sono', backgroundColor: hexAlpha(c.ciano, 0.9), borderRadius: 6, maxBarThickness: 34, order: 2 });
+      const iMeta = sets.findIndex((x) => x.label === 'Meta');
       return {
         tipo: 'bar', pontos: ag.baldes.length,
         dados: {
           labels: ag.baldes.map((b) => b.rotulo),
-          datasets: [
-            { type: 'bar', label: ag.modo === 'dia' ? 'Horas dormidas' : 'Média do período', data: vals, backgroundColor: ag.baldes.map((b) => hexAlpha(corClasse(C.classificar(b.media, meta)) || c.grade, 0.85)), borderRadius: 6, maxBarThickness: 34, order: 2 },
-            { type: 'line', label: 'Meta', data: ag.baldes.map(() => hrs(meta)), borderColor: c.roxo2, borderDash: [6, 5], borderWidth: 2, pointRadius: 0, order: 1 },
-          ],
+          datasets: sets,
         },
         opcoes: {
           plugins: { legend: { display: false }, tooltip: { callbacks: {
             title: (it) => { const b = ag.baldes[it[0].dataIndex]; return b.ini === b.fim ? D.fmtDataLonga(b.ini) : `${D.fmtData(b.ini)} a ${D.fmtData(b.fim)}`; },
-            label: (ctx) => { if (ctx.datasetIndex === 1) return `Meta: ${D.fmtDur(meta)}`; const b = ag.baldes[ctx.dataIndex]; if (b.media === null) return 'Sem registro'; return `${ag.modo === 'dia' ? 'Dormiu' : 'Média'}: ${D.fmtDur(b.media)}${ag.modo !== 'dia' ? ` (${b.n} ${b.n === 1 ? 'noite' : 'noites'})` : ''} · ${C.ROTULO_CLASSE[C.classificar(b.media, meta)]}`; },
+            label: (ctx) => { if (ctx.datasetIndex === iMeta) return `Meta: ${D.fmtDur(meta)}`; const b = ag.baldes[ctx.dataIndex]; if (b.media === null) return 'Sem registro'; if (temCochilo && ctx.dataset.label === 'Cochilos') return b.mediaCochilo ? `Cochilos: ${D.fmtDur(b.mediaCochilo)}${ag.modo !== 'dia' ? ' por dia' : ''}` : null; if (temCochilo) return `Noite: ${D.fmtDur(b.media - (b.mediaCochilo || 0))} · total ${D.fmtDur(b.media)}${ag.modo !== 'dia' ? ` (${b.n} ${b.n === 1 ? 'dia' : 'dias'})` : ''} · ${C.ROTULO_CLASSE[C.classificar(b.media, meta)]}`; return `${ag.modo === 'dia' ? 'Dormiu' : 'Média'}: ${D.fmtDur(b.media)}${ag.modo !== 'dia' ? ` (${b.n} ${b.n === 1 ? 'noite' : 'noites'})` : ''} · ${C.ROTULO_CLASSE[C.classificar(b.media, meta)]}`; },
           } } },
-          scales: { y: { beginAtZero: true, suggestedMax: 10, ticks: { callback: (v) => v + 'h' } } },
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, suggestedMax: 10, ticks: { callback: (v) => v + 'h' } } },
           onClick: (ev, els) => { if (!els.length || ag.modo === 'dia') return; const b = ag.baldes[els[0].index]; if (b && b.n) ampliar(b); },
           onHover: (ev, els) => { const t = ev.native && ev.native.target; if (t) t.style.cursor = els.length && ag.modo !== 'dia' ? 'zoom-in' : 'default'; },
         },
-        fallback: { colunas: ['Período', 'Horas'], linhas: ag.baldes.map((b) => [b.rotulo, b.media === null ? '—' : D.fmtDur(b.media)]) },
+        fallback: temCochilo
+          ? { colunas: ['Período', 'Horas', 'Cochilos'], linhas: ag.baldes.map((b) => [b.rotulo, b.media === null ? '—' : D.fmtDur(b.media), b.mediaCochilo ? D.fmtDur(b.mediaCochilo) : '—']) }
+          : { colunas: ['Período', 'Horas'], linhas: ag.baldes.map((b) => [b.rotulo, b.media === null ? '—' : D.fmtDur(b.media)]) },
       };
     },
     g2() {
@@ -214,7 +222,8 @@ export function montar(el) {
     const antIni = D.somarDias(ini, -dias), antFim = D.somarDias(ini, -1);
     const rAnt = C.resumo(C.noPeriodo(antIni, antFim));
     const ev = r.media !== null && rAnt.media !== null ? r.media - rAnt.media : null;
-    $('#periodo-txt', el).textContent = `${D.fmtData(ini)} a ${D.fmtData(fim)} · ${dias} ${dias === 1 ? "dia" : "dias"} · ${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`;
+    const rcP = C.resumoCochilos(lista);
+    $('#periodo-txt', el).textContent = `${D.fmtData(ini)} a ${D.fmtData(fim)} · ${dias} ${dias === 1 ? "dia" : "dias"} · ${r.n} ${r.n === 1 ? 'dia registrado' : 'dias registrados'}${rcP.n ? ` · ${rcP.n} ${rcP.n === 1 ? 'cochilo' : 'cochilos'}` : ''}`;
     $('#modo-txt', el).textContent = TXT_MODO[modo(ini, fim)];
     $('#g1-dica', el).hidden = modo(ini, fim) === 'dia' || !r.n;
     $('#p-ant', el).disabled = !navegavel() || ini <= D.INAUGURACAO;
@@ -234,6 +243,7 @@ export function montar(el) {
       curta: () => tile('curta', 'menos', 'Noite mais curta', D.fmtDur(C.efetivo(r.pior), true), D.fmtData(r.pior.dataDormir)),
       meta: () => tile('meta', 'metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}`),
       regularidade: () => tile('regularidade', 'relogio', 'Regularidade', reg.score !== null ? `${reg.score}<small>/100</small>` : '—', reg.rotulo),
+      cochilos: () => { const rc = C.resumoCochilos(lista); return tile('cochilos', 'zzz', 'Cochilos', rc.n ? D.fmtDur(rc.total, true) : '—', rc.n ? `${rc.n} ${rc.n === 1 ? 'cochilo' : 'cochilos'} · média de ${D.fmtDur(rc.media, true)}` : 'Nenhum cochilo no período'); },
       evolucao: () => tile('evolucao', ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (Math.round(ev) === 0 ? 'Igual' : (ev > 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true)), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
     };
     return METRICAS.filter((m) => !ocultas.has(m.id)).map((m) => tiles[m.id]()).join('');

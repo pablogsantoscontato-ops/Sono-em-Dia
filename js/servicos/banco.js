@@ -5,7 +5,7 @@
 import { supabase } from './supabase.js';
 
 const T_REG = 'registros_sono', T_PERFIL = 'perfis', T_CONVERSA = 'conversas_assistente', T_AJUSTES = 'ajustes';
-const COLUNAS_REG = 'id,data_dormir,hora_dormir,data_acordar,hora_acordar,latencia,despertares,tempo_acordado,sensacao,obs,demo,apagado,criado_em,atualizado_em';
+const COLUNAS_REG = 'id,tipo,data_dormir,hora_dormir,data_acordar,hora_acordar,latencia,despertares,tempo_acordado,sensacao,obs,demo,apagado,criado_em,atualizado_em';
 const PAGINA = 1000;     // limite padrão de linhas por resposta da API
 const LOTE = 500;        // linhas por gravação em lote
 const PARALELO = 4;      // páginas lidas ao mesmo tempo na primeira leitura
@@ -15,7 +15,7 @@ const hhmm = (t) => (t ? String(t).slice(0, 5) : t);
 /* ---------- Conversão banco ↔ aplicativo ---------- */
 export function linhaParaRegistro(l) {
   return {
-    id: l.id, dataDormir: l.data_dormir, horaDormir: hhmm(l.hora_dormir), dataAcordar: l.data_acordar, horaAcordar: hhmm(l.hora_acordar),
+    id: l.id, tipo: l.tipo === 'cochilo' ? 'cochilo' : 'noite', dataDormir: l.data_dormir, horaDormir: hhmm(l.hora_dormir), dataAcordar: l.data_acordar, horaAcordar: hhmm(l.hora_acordar),
     latencia: l.latencia, despertares: l.despertares, tempoAcordado: l.tempo_acordado, sensacao: l.sensacao,
     obs: l.obs || '', demo: !!l.demo, criadoEm: l.criado_em, atualizadoEm: l.atualizado_em,
     ...(l.apagado ? { apagado: true } : {}),
@@ -23,7 +23,7 @@ export function linhaParaRegistro(l) {
 }
 export function registroParaLinha(r, userId) {
   return {
-    id: r.id, user_id: userId, data_dormir: r.dataDormir, hora_dormir: r.horaDormir, data_acordar: r.dataAcordar, hora_acordar: r.horaAcordar,
+    id: r.id, user_id: userId, tipo: r.tipo === 'cochilo' ? 'cochilo' : 'noite', data_dormir: r.dataDormir, hora_dormir: r.horaDormir, data_acordar: r.dataAcordar, hora_acordar: r.horaAcordar,
     latencia: r.latencia, despertares: r.despertares, tempo_acordado: r.tempoAcordado, sensacao: r.sensacao,
     obs: r.obs || '', demo: !!r.demo, criado_em: r.criadoEm, apagado: false,
   };

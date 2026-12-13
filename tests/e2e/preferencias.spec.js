@@ -74,13 +74,13 @@ test('ocultar e exibir métricas, salvo na conta', async ({ page, browser }) => 
   await page.evaluate(() => { location.hash = 'estatisticas'; });
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
   const resumo = page.locator('#resumo');
-  await expect(resumo.locator('.tile')).toHaveCount(7);
+  await expect(resumo.locator('.tile')).toHaveCount(8);
 
   await page.getByRole('button', { name: 'Personalizar' }).click();
   const painel = page.locator('#m-painel');
   await painel.getByRole('switch', { name: 'Média diária' }).click();
   await painel.getByRole('switch', { name: 'Evolução' }).click();
-  await expect(resumo.locator('.tile')).toHaveCount(5);
+  await expect(resumo.locator('.tile')).toHaveCount(6);
   await expect(resumo).not.toContainText('Média diária');
   await expect(resumo).not.toContainText('Evolução');
   await expect(painel.getByRole('switch', { name: 'Média diária' })).toHaveAttribute('aria-checked', 'false');
@@ -94,13 +94,13 @@ test('ocultar e exibir métricas, salvo na conta', async ({ page, browser }) => 
   await entrar(p2, EMAIL.A);
   await p2.evaluate(() => { location.hash = 'estatisticas'; });
   await p2.getByRole('button', { name: 'Tudo', exact: true }).click();
-  await expect(p2.locator('#resumo .tile')).toHaveCount(5);
+  await expect(p2.locator('#resumo .tile')).toHaveCount(6);
   await ctx2.close();
 
   // Exibir de novo
   await painel.getByRole('switch', { name: 'Média diária' }).click();
   await painel.getByRole('switch', { name: 'Evolução' }).click();
-  await expect(resumo.locator('.tile')).toHaveCount(7);
+  await expect(resumo.locator('.tile')).toHaveCount(8);
   await esperarSalvo(page);
   await expect.poll(async () => (await c.from('ajustes').select('valor').eq('user_id', user.id).eq('chave', 'metricas_ocultas').maybeSingle()).data?.valor, { timeout: 20_000 }).toEqual([]);
   fim();
