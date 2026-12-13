@@ -131,7 +131,7 @@ export function montar(el) {
     return `<li><a href="#registrar?id=${r.id}" class="rec-item">
       <span class="rec-dia"><b>${D.lerData(r.dataDormir).d}</b><small>${D.MESES_CURTOS[D.lerData(r.dataDormir).m - 1]}</small></span>
       <span class="rec-info"><b>${D.fmtDur(e)}</b><small>${coch ? 'Cochilo · ' : ''}${r.horaDormir} às ${r.horaAcordar}${r.demo ? ' · demonstração' : ''}</small>${faixaNoiteHTML({ dormir: r.horaDormir, acordar: r.horaAcordar, metaDormir: m.horaDormir, metaAcordar: m.horaAcordar, compacta: true })}</span>
-      ${coch ? '<span class="pilula azul">Cochilo</span>' : `<span class="pilula ${cl === 'dentro' || cl === 'acima' ? 'verde' : cl === 'abaixo' ? 'amarelo' : 'vermelho'}">${C.ROTULO_CLASSE[cl].replace(' da meta', '')}</span>`}
+      ${coch ? '<span class="pilula cochilo">Cochilo</span>' : `<span class="pilula ${cl === 'dentro' || cl === 'acima' ? 'verde' : cl === 'abaixo' ? 'amarelo' : 'vermelho'}">${C.ROTULO_CLASSE[cl].replace(' da meta', '')}</span>`}
     </a></li>`;
   }).join('')}</ul>` : '<p class="mini">Nenhum registro ainda.</p>';
 

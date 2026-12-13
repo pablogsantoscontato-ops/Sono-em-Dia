@@ -42,7 +42,7 @@ test('carrega 30 anos e mostra todos os períodos sem travar', async ({ page }) 
     expect(cv.width).toBeLessThanOrEqual(caixa.width + 1);
   }
   expect(await page.locator('#modo-txt').textContent()).toBe('Média por ano');
-  expect(await page.locator('#periodo-txt').textContent()).toContain('10958 noites registradas');
+  expect(await page.locator('#periodo-txt').textContent()).toContain('10958 dias registrados');
   const longas = await page.evaluate(() => window.__longas);
   test.info().annotations.push({ type: 'tarefas longas (>50ms)', description: `${longas.length}; maior ${Math.round(Math.max(0, ...longas))} ms` });
   expect(Math.max(0, ...longas)).toBeLessThan(1500);

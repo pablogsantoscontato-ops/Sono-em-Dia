@@ -25,6 +25,8 @@ export default defineConfig({
     { name: 'fluxos', testMatch: /(auth|dados|isolamento|graficos|preferencias)\.spec\.js/, grepInvert: /alterar senha/, use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     // Troca a senha da conta B: roda sozinho, depois dos outros fluxos (senão os testes que entram com B falham no meio).
     { name: 'senha', testMatch: /auth\.spec\.js/, grep: /alterar senha/, dependencies: ['fluxos'], use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
+    // Noite + cochilo no mesmo dia (conta A): depois dos fluxos, para não mexer na conta A enquanto eles contam registros.
+    { name: 'cochilo', testMatch: /cochilo\.spec\.js/, dependencies: ['fluxos'], use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     // Layout, temas e contraste em vários aparelhos (emulação no Chromium).
     { name: 'desktop-windows-1920', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 }, userAgent: devices['Desktop Chrome'].userAgent } },
     { name: 'notebook-1366', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },

@@ -219,7 +219,7 @@ export function montar(el, params) {
       return `<li class="hist-item ${destacarPrimeiro && i === 0 && estado.ordem === 'recentes' ? '' : ''}" data-id="${r.id}">
         <span class="hist-cor cl-bg-${cl}" aria-hidden="true"></span>
         <div class="hist-info">
-          <b>${esc(D.fmtDataLonga(r.dataDormir))}${C.ehCochilo(r) ? ' <span class="pilula azul">cochilo</span>' : ''}${r.demo ? ' <span class="pilula roxo">demo</span>' : ''}</b>
+          <b>${esc(D.fmtDataLonga(r.dataDormir))}${C.ehCochilo(r) ? ' <span class="pilula cochilo">cochilo</span>' : ''}${r.demo ? ' <span class="pilula roxo">demo</span>' : ''}</b>
           <span class="mini">${r.horaDormir} → ${r.horaAcordar}${r.dataAcordar !== D.somarDias(r.dataDormir, 1) && r.dataAcordar !== r.dataDormir ? ' (' + D.fmtDataCurta(r.dataAcordar) + ')' : ''} · na cama ${D.fmtDur(C.naCama(r))}${r.latencia !== null ? ' · ' + r.latencia + ' min p/ dormir' : ''}${r.despertares !== null ? ' · acordou ' + r.despertares + 'x' : ''}${r.sensacao ? ' · ' + esc(C.rotuloSensacao(r.sensacao)) : ''}</span>
           ${r.obs ? `<span class="mini hist-obs">“${esc(r.obs)}”</span>` : ''}
         </div>
