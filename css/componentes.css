@@ -300,9 +300,27 @@ mark { background: color-mix(in srgb, var(--acento) 35%, transparent); color: in
 .chat-boas { margin: auto; text-align: center; max-width: 340px; color: var(--texto-2); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 8px; }
 .chat-boas h3 { color: var(--texto); margin: 4px 0 0; }
 .chat-boas p { font-size: .88rem; }
-.chat-sugestoes { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 10px; flex: none; }
-.chat-sugestoes[hidden] { display: none; }
-.chip-sug { min-height: 36px; flex: none; }
+/* Sugestões: um botão só, que abre os tópicos do site */
+.chat-sug-btn { height: 48px; padding: 0 14px; border-radius: 10px; flex: none; gap: 6px; }
+.chat-sug-btn .ico { color: var(--amarelo); }
+.chat-sug-btn.ativo { border-color: var(--roxo-2); background: var(--marca-20); }
+.chat-compacto .chat-sug-btn { width: 48px; padding: 0; }
+.chat-compacto .chat-sug-btn span { display: none; }
+@media (max-width: 520px) { .chat-sug-btn { width: 48px; padding: 0; } .chat-sug-btn span { display: none; } }
+.chat-sug-painel { flex: none; max-height: min(52%, 360px); overflow-y: auto; overscroll-behavior: contain; margin: 0 12px 8px; border: 1px solid var(--borda-2); border-radius: 14px; background: var(--card-solido); box-shadow: var(--sombra-flutuante); animation: entrar .25s var(--ease) both; }
+.chat-sug-painel[hidden] { display: none; }
+.csp-cab { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px 16px; position: sticky; top: 0; background: var(--card-solido); z-index: 1; }
+.csp-cab b { font-size: .95rem; }
+.csp-topico { border-top: 1px solid var(--borda); }
+.csp-topico summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: .9rem; }
+.csp-topico summary::-webkit-details-marker { display: none; }
+.csp-topico summary > span { flex: 1; }
+.csp-topico summary .ico { width: 18px; height: 18px; color: var(--roxo-2); }
+.csp-topico summary .csp-seta { color: var(--texto-3); transition: transform var(--t) var(--ease); }
+.csp-topico[open] summary .csp-seta { transform: rotate(180deg); }
+.csp-topico summary:focus-visible { outline: 2px solid var(--roxo-2); outline-offset: -2px; border-radius: 8px; }
+.csp-itens { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.chip-sug { min-height: 36px; flex: none; white-space: normal; text-align: left; }
 .sf-tit { flex: 1; text-align: left; }
 .chat-form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--borda); align-items: flex-end; flex: none; }
 .chat-campo { position: relative; flex: 1; min-width: 0; }

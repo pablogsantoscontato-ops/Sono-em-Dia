@@ -7,6 +7,7 @@ import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, lerBruto, gravarBruto, removerBruto } from '../armazenamento.js';
 import { detectarComando, prepararComando, executarAcao } from './acoes.js';
+import { interpretarNoite } from './interpretarNoite.js';
 
 /* ---------- Limites (fáceis de ajustar) ---------- */
 export const LIMITES = {
@@ -280,7 +281,7 @@ const RESPOSTAS = {
     return 'Dicas práticas: 1) durma e acorde em horários parecidos, inclusive no fim de semana; 2) deixe o celular longe da cama e evite telas 1 hora antes; 3) quarto escuro, silencioso e fresco; 4) evite cafeína no fim do dia; 5) pegue luz natural pela manhã.' + foco + ' Veja mais na página Dicas.';
   },
   site() {
-    return 'O jeito mais rápido de registrar é me dizer: "dormi às 23h e acordei às 7h". Também dá para usar o cartão "Como foi a noite passada?" no Dashboard ou a página "Registrar sono" (botão + no celular), que aceita noites anteriores. Para editar ou excluir, use o histórico dessa página ou toque no dia no Calendário. Para guardar seus dados, peça "baixar cópia dos meus dados" ou vá em Configurações → Cópia de segurança.';
+    return 'O jeito mais rápido de registrar é me mandar os horários, do jeito que for: "23 às 7" ou "dormi 23 acordei 7". Também dá para usar o cartão "Como foi a noite passada?" no Dashboard ou a página "Registrar sono" (botão + no celular), que aceita noites anteriores. Para editar ou excluir, use o histórico dessa página ou toque no dia no Calendário. Para guardar seus dados, peça "baixar cópia dos meus dados" ou vá em Configurações → Cópia de segurança.';
   },
 };
 
@@ -340,13 +341,11 @@ function perguntarQual(ids, ctx) {
   estado.pendente = { tipo: 'escolher', ctx, alternativas: ids, msg: m.id };
   salvarHistorico();
 }
-function exemplos() {
-  return [{ rotulo: 'Dormi às 23h e acordei às 7h', tipo: 'sugestao', valor: 'Dormi às 23h e acordei às 7h' }]
-    .concat(INTENCOES.slice(0, 6).map((i) => ({ rotulo: i.exemplo, tipo: 'sugestao', valor: i.exemplo })));
-}
+const VER_SUGESTOES = { rotulo: 'Ver sugestões', tipo: 'sugestoes' };
+function exemplos() { return [VER_SUGESTOES]; }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Desculpe, não entendi. Posso responder sobre seu sono (média, metas, evolução, horários, cansaço, dicas) e também fazer coisas: registrar uma noite ("dormi às 23h e acordei às 7h"), mudar sua meta, baixar seus dados ou abrir páginas. Experimente:', exemplos());
+  adicionar('bot', 'Desculpe, não entendi. Para registrar uma noite, mande só os horários do seu jeito: "23 às 7", "ontem das 22 às 03" ou "acordei 9 dormi 1". Também respondo sobre média, metas, evolução, horários e dicas. Toque em "Sugestões" para ver tudo o que eu sei fazer.', exemplos());
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);
@@ -360,10 +359,17 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir)$/.test(n);
   const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter)$/.test(n);
   if (!viaBotao && !ehSim && !ehNao) return false;
+  if (p.tipo === 'completar' && !ehNao) return false;
   marcarUsado(p.msg);
+  if (p.tipo === 'completar') {
+    estado.pendente = null;
+    adicionar('bot', 'Tudo bem, não registrei nada.');
+    return true;
+  }
   if (p.tipo === 'acao') {
     estado.pendente = null;
     if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
+    else if (p.acao === 'registrar') adicionar('bot', 'Tudo bem, não salvei. Se algum horário ficou errado, me mande de novo do seu jeito, por exemplo "23 às 7" ou "acordei 9 dormi 1".');
     else adicionar('bot', 'Tudo bem, não fiz nenhuma alteração.');
     return true;
   }
@@ -374,7 +380,7 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   }
   if (ehNao && p.tipo === 'escolher') {
     estado.pendente = null;
-    adicionar('bot', 'Tudo bem! Reescreva sua pergunta com outras palavras ou escolha um destes exemplos:', exemplos());
+    adicionar('bot', 'Tudo bem! Reescreva sua pergunta com outras palavras ou veja as sugestões.', exemplos());
     return true;
   }
   if (ehNao || (ehSim && p.tipo === 'escolher')) {
@@ -409,7 +415,11 @@ export function aplicarLimites(texto) {
 function aplicarComando(cmd) {
   const p = prepararComando(cmd);
   if (!p) return false;
-  if (p.confirmar) {
+  if (p.completar) {
+    const m = adicionar('bot', p.texto, p.botoes);
+    estado.pendente = { tipo: 'completar', falta: p.completar.falta, dados: p.completar.dados, msg: m.id };
+    salvarHistorico();
+  } else if (p.confirmar) {
     const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
     estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
     salvarHistorico();
@@ -426,11 +436,24 @@ function irPara(destino, ancora) {
   }, 450);
 }
 
+/** Recebe o horário que faltava ("7", "agora", "às 1") e monta o registro para confirmar. */
+function completarNoite(texto) {
+  const p = estado.pendente;
+  const d = p.dados || {};
+  const faltando = d.duracao ? { duracao: d.duracao, dia: d.dia } : p.falta === 'horaAcordar' ? { horaDormir: d.horaDormir, dia: d.dia } : { horaAcordar: d.horaAcordar, dia: d.dia };
+  const r = interpretarNoite(texto, { agora: D.agora().hora, faltando });
+  if (!r || r.tipo !== 'registrar') return false;
+  marcarUsado(p.msg);
+  estado.pendente = null;
+  return aplicarComando({ tipo: 'registrar', horaDormir: r.horaDormir, horaAcordar: r.horaAcordar, dia: r.dia, sensacao: r.sensacao });
+}
+
 /* ---------- Processamento ---------- */
 async function processar(texto) {
   const id = identificarIntencao(texto);
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
+  if (estado.pendente && estado.pendente.tipo === 'completar' && completarNoite(texto)) return;
   if (estado.pendente) marcarUsado(estado.pendente.msg);
   estado.pendente = null;
   const cmd = detectarComando(n, texto);
@@ -439,9 +462,9 @@ async function processar(texto) {
   if (!r.length) {
     if (id.ehAgradecimento) return void adicionar('bot', 'Por nada! Se precisar, é só perguntar. Bons sonhos!');
     if (id.ehSaudacao) {
-      const hh = new Date().getHours();
+      const hh = D.agora().h;
       const s = hh < 12 ? 'Bom dia' : hh < 18 ? 'Boa tarde' : 'Boa noite';
-      return void adicionar('bot', `${s}! Sou o Assistente do Sono. Posso consultar seus registros, calcular horários, dar dicas e até registrar sua noite por você. Como posso ajudar?`, exemplos().slice(0, 4));
+      return void adicionar('bot', `${s}! Sou o Assistente do Sono. Posso consultar seus registros, calcular horários, dar dicas e até registrar sua noite por você. Como posso ajudar?`, exemplos());
     }
     return naoEntendi();
   }
@@ -496,4 +519,12 @@ export function clicarBotao(msgId, indice) {
   });
 }
 
-export const SUGESTOES = ['Dormi às 23h e acordei às 7h', 'O que você sabe fazer?', 'Quantas horas dormi esta semana?', 'Estou dormindo bem?', 'Como está minha evolução?', 'Se eu dormir agora e precisar acordar em 6 horas?', 'Qual o total do mês?', 'Por que estou acordando cansado?', 'Como posso dormir melhor?'];
+/* Sugestões agrupadas por tópico do site: ficam atrás de um único botão "Sugestões". */
+export const TOPICOS_SUGESTOES = [
+  { id: 'registrar', titulo: 'Registrar uma noite', icone: 'registrar', itens: ['23 às 7', 'Hoje das 05 até agora', 'Ontem das 22 às 03', 'Acordei 9, dormi 1', 'Apagar o último registro'] },
+  { id: 'sono', titulo: 'Meu sono', icone: 'estatisticas', itens: ['Quantas horas dormi esta semana?', 'Quanto dormi ontem?', 'Qual o total do mês?', 'Como está minha evolução?', 'Estou dormindo bem?'] },
+  { id: 'metas', titulo: 'Metas', icone: 'metas', itens: ['Estou conseguindo atingir minha meta?', 'Mudar minha meta para 8 horas'] },
+  { id: 'horarios', titulo: 'Planejar horários', icone: 'planejador', itens: ['Se eu dormir agora e precisar acordar em 6 horas?', 'Que horas devo dormir para acordar às 7?'] },
+  { id: 'bem', titulo: 'Dormir melhor', icone: 'dicas', itens: ['Como posso dormir melhor?', 'Por que estou acordando cansado?', 'Não consigo dormir, o que faço?'] },
+  { id: 'site', titulo: 'Usar o site', icone: 'config', itens: ['O que você sabe fazer?', 'Baixar cópia dos meus dados', 'Modo escuro', 'Abrir calendário', 'Abrir estatísticas'] },
+];

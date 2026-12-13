@@ -121,9 +121,18 @@ export function duracaoMin(dataIni, horaIni, dataFim, horaFim) {
   return minutosAbs(dataFim, horaFim) - minutosAbs(dataIni, horaIni);
 }
 
-export function agora() {
-  const d = new Date();
-  return { data: paraISO(d.getFullYear(), d.getMonth() + 1, d.getDate()), hora: `${pad(d.getHours())}:${pad(d.getMinutes())}`, h: d.getHours() };
+/* O dia do site vai de 00:00 a 00:00 no horário de Brasília, qualquer que seja o fuso do aparelho. */
+export const FUSO = 'America/Sao_Paulo';
+let fmtFuso = null;
+export function agora(d = new Date()) {
+  try {
+    fmtFuso = fmtFuso || new Intl.DateTimeFormat('en-US', { timeZone: FUSO, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+    const p = Object.fromEntries(fmtFuso.formatToParts(d).map((x) => [x.type, x.value]));
+    const h = +p.hour % 24;
+    return { data: paraISO(+p.year, +p.month, +p.day), hora: `${pad(h)}:${pad(+p.minute)}`, h };
+  } catch {
+    return { data: paraISO(d.getFullYear(), d.getMonth() + 1, d.getDate()), hora: `${pad(d.getHours())}:${pad(d.getMinutes())}`, h: d.getHours() };
+  }
 }
 export const hojeISO = () => agora().data;
 

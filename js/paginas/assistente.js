@@ -15,14 +15,12 @@ export function montar(el, params) {
     <p class="sub">Tire dúvidas sobre seu sono ou peça para ele fazer por você: registrar uma noite, mudar a meta, baixar seus dados. Sempre confirma antes de alterar algo.</p></div></div>
     <div class="cab-chat-acoes">
       ${oculto ? `<button class="btn btn-sec btn-peq" id="reativar">${icone('assistente')} Reativar mascote</button>` : ''}
-      <button class="btn btn-sec btn-peq" id="o-que-faz">O que ele sabe fazer?</button>
-      <button class="btn btn-fantasma btn-peq" id="limpar-chat">${icone('vassoura')} Limpar chat</button>
+      <button class="btn btn-fantasma btn-peq" id="limpar-chat">${icone('lixo')} Limpar conversa</button>
     </div>
   </div>
   <section class="card chat-pagina entra" id="chat-area"></section>`;
   chat = criarChat($('#chat-area', el));
   $('#limpar-chat', el).onclick = () => chat.limpar();
-  $('#o-que-faz', el).onclick = async () => (await import('../chatbot/motor.js')).enviar('O que você sabe fazer?');
   const re = $('#reativar', el);
   if (re) re.onclick = () => { salvarPrefs({ mascote: true }); aviso('Mascote reativado! Ele aparece no canto das outras páginas.'); re.remove(); };
   if (params.q) chat.preencher(String(params.q).slice(0, 300));

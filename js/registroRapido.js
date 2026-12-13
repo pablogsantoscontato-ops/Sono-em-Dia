@@ -9,10 +9,10 @@ import { metas, registroPorData, salvarRegistro } from './armazenamento.js';
 import { icone } from './icones.js';
 import { $, $$, aviso, celebrar } from './ui.js';
 
-export function montarNoite(horaDormir, horaAcordar, { sensacao = null, base = D.hojeISO() } = {}) {
+export function montarNoite(horaDormir, horaAcordar, { sensacao = null, base = D.hojeISO(), dataDormir: dataFixa = null } = {}) {
   const hd = D.lerHora(horaDormir), ha = D.lerHora(horaAcordar);
   if (hd === null || ha === null) return { ok: false, erros: ['Informe os dois horários (ex.: 23:00 e 07:00).'] };
-  const dataDormir = hd >= 12 * 60 ? D.somarDias(base, -1) : base;
+  const dataDormir = dataFixa || (hd >= 12 * 60 ? D.somarDias(base, -1) : base);
   const dataAcordar = ha > hd ? dataDormir : D.somarDias(dataDormir, 1);
   const lat = metas().latencia;
   const r = { dataDormir, horaDormir: D.paraHora(hd), dataAcordar, horaAcordar: D.paraHora(ha), latencia: lat, despertares: null, tempoAcordado: null, sensacao, obs: '' };

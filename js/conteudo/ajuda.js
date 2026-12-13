@@ -133,9 +133,10 @@ export const AJUDA = [
     passos: [
       'Escreva (até 300 caracteres) e envie com o botão ou Enter.',
       'Perguntas: "quanto dormi ontem?", "qual minha média?", "estou cumprindo a meta?", "dicas para dormir melhor".',
-      'Tarefas: "dormi às 23h e acordei às 7h" registra a noite; "mudar minha meta para 7h30"; "apagar o último registro"; "baixar cópia dos meus dados"; "exportar planilha"; "modo escuro"; "abrir calendário"; "me chame de Ana".',
+      'Registrar: mande os horários do seu jeito, em qualquer ordem e sem precisar de "h" ou ":", como "23 às 7", "hoje 19 até 04", "ontem das 22 às 03" ou "acordei 9 dormi 1". Ele mostra o que entendeu e só salva depois que você confirmar. O dia vai de 00:00 a 00:00 no horário de Brasília e a noite conta no dia em que você deitou.',
+      'Outras tarefas: "mudar minha meta para 7h30"; "apagar o último registro"; "baixar cópia dos meus dados"; "exportar planilha"; "modo escuro"; "abrir calendário"; "me chame de Ana".',
       'Antes de alterar seus dados ele sempre pede confirmação, e depois oferece "Desfazer".',
-      'Se ele não entender, mostra opções em botões. Digite "o que você sabe fazer?" para ver a lista.',
+      'Toque no botão Sugestões (lâmpada, ao lado do campo de texto) para ver tudo o que ele sabe fazer, separado por tópico.',
       'É informativo e não substitui avaliação médica.',
     ],
     link: ['#assistente', 'Abrir o Assistente'] },

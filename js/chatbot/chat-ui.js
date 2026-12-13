@@ -6,32 +6,62 @@ import * as M from './motor.js';
 
 export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   raiz.classList.add('chat');
+  const idPainel = 'csp-' + Math.random().toString(36).slice(2, 8);
   if (compacto) raiz.classList.add('chat-compacto');
   raiz.innerHTML = `
     <div class="chat-msgs" tabindex="0" role="log" aria-live="polite" aria-label="Conversa com o Assistente do Sono"></div>
-    <div class="chat-sugestoes" aria-label="Sugestões de perguntas"></div>
+    <div class="chat-sug-painel" id="${idPainel}" role="dialog" aria-label="Sugestões" hidden>
+      <div class="csp-cab"><b>Sugestões</b><button type="button" class="btn-icone csp-fechar" aria-label="Fechar sugestões">${icone('x')}</button></div>
+      <div class="csp-corpo"></div>
+    </div>
     <form class="chat-form" autocomplete="off">
+      <button class="btn btn-sec chat-sug-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="${idPainel}" title="Sugestões" aria-label="Sugestões">${icone('dicas')}<span>Sugestões</span></button>
       <div class="chat-campo">
-        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Pergunte sobre seu sono…" aria-label="Escreva sua mensagem"></textarea>
+        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Ex.: 23 às 7" aria-label="Escreva sua mensagem"></textarea>
         <span class="chat-contador" aria-live="off">0/${M.LIMITES.MAX_CARACTERES}</span>
       </div>
       <button class="btn btn-primario chat-enviar" type="submit" aria-label="Enviar mensagem">${icone('enviar')}</button>
     </form>
     <p class="chat-aviso-medico">${M.AVISO_MEDICO}</p>`;
   const msgs = raiz.querySelector('.chat-msgs');
-  const sug = raiz.querySelector('.chat-sugestoes');
+  const painel = raiz.querySelector('.chat-sug-painel');
+  const btnSug = raiz.querySelector('.chat-sug-btn');
   const form = raiz.querySelector('.chat-form');
   const input = raiz.querySelector('.chat-input');
   const cont = raiz.querySelector('.chat-contador');
   const btn = raiz.querySelector('.chat-enviar');
   let renderizadas = new Set();
 
-  M.SUGESTOES.forEach((s) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = s;
-    b.addEventListener('click', () => { input.value = s; atualizarContador(); enviar(); });
-    sug.appendChild(b);
+  // Um único botão "Sugestões" reúne os tópicos do site; cada tópico abre suas perguntas.
+  const corpoSug = painel.querySelector('.csp-corpo');
+  M.TOPICOS_SUGESTOES.forEach((tp) => {
+    const grupo = document.createElement('details');
+    grupo.className = 'csp-topico';
+    const sm = document.createElement('summary');
+    sm.innerHTML = `${icone(tp.icone)}<span></span>${icone('baixo', 'csp-seta')}`;
+    sm.querySelector('span').textContent = tp.titulo;
+    grupo.appendChild(sm);
+    const lista = document.createElement('div'); lista.className = 'csp-itens';
+    tp.itens.forEach((txt) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = txt;
+      b.addEventListener('click', () => { abrirSugestoes(false); input.value = txt; atualizarContador(); enviar(); });
+      lista.appendChild(b);
+    });
+    grupo.appendChild(lista);
+    // só um tópico aberto por vez
+    grupo.addEventListener('toggle', () => { if (grupo.open) corpoSug.querySelectorAll('details[open]').forEach((d) => { if (d !== grupo) d.open = false; }); });
+    corpoSug.appendChild(grupo);
   });
+  function abrirSugestoes(abrir = painel.hidden) {
+    painel.hidden = !abrir;
+    btnSug.setAttribute('aria-expanded', String(abrir));
+    btnSug.classList.toggle('ativo', abrir);
+    if (abrir) painel.querySelector('summary')?.focus();
+  }
+  btnSug.addEventListener('click', () => abrirSugestoes());
+  painel.querySelector('.csp-fechar').addEventListener('click', () => { abrirSugestoes(false); btnSug.focus(); });
+  painel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); abrirSugestoes(false); btnSug.focus(); } });
 
   function bolha(m, nova) {
     const el = document.createElement('div');
@@ -50,7 +80,12 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
         bt.className = 'btn ' + (b.tipo === 'sim' ? 'btn-sim' : b.tipo === 'nao' ? 'btn-nao' : 'btn-opcao');
         bt.textContent = b.rotulo;
         bt.disabled = !!m.usado;
-        bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
+        if (b.tipo === 'sugestoes') {
+          bt.className = 'btn btn-opcao';
+          bt.disabled = false;
+          bt.addEventListener('click', () => abrirSugestoes(true));
+        } else bt.addEventListener('click', () => { bx.querySelectorAll('button:not([data-livre])').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
+        if (b.tipo === 'sugestoes') bt.dataset.livre = '1';
         bx.appendChild(bt);
       });
       corpo.appendChild(bx);
@@ -69,7 +104,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     msgs.querySelector('.digitando')?.remove();
     visiveis.forEach((m) => {
       if (renderizadas.has(m.id)) {
-        if (m.usado) msgs.querySelector(`[data-id="${m.id}"]`)?.querySelectorAll('.msg-botoes button').forEach((b) => (b.disabled = true));
+        if (m.usado) msgs.querySelector(`[data-id="${m.id}"]`)?.querySelectorAll('.msg-botoes button:not([data-livre])').forEach((b) => (b.disabled = true));
         return;
       }
       msgs.appendChild(bolha(m, evento !== 'inicial'));
@@ -78,7 +113,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre seu sono ou peça para eu fazer algo: <b>"dormi às 23h e acordei às 7h"</b> registra sua noite. Funciona aqui mesmo, sem internet e sem IA externa.</p>`;
+      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre seu sono ou peça para eu fazer algo: mande só os horários, como <b>"23 às 7"</b>, e eu registro sua noite. Toque em <b>Sugestões</b> para ver tudo o que eu sei fazer. Funciona aqui mesmo, sem internet e sem IA externa.</p>`;
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
     } else msgs.querySelector('.chat-boas')?.remove();
     if (est.respondendo) {
@@ -88,7 +123,6 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
       msgs.appendChild(d);
     }
     btn.disabled = est.respondendo;
-    sug.hidden = est.mensagens.length > 2;
     msgs.scrollTop = msgs.scrollHeight;
   }
 
@@ -117,7 +151,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     focar() { input.focus(); },
     preencher(t) { input.value = t; atualizarContador(); input.focus(); },
     async limpar() {
-      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico salvo na sua conta.', ok: 'Limpar chat', perigo: true });
+      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico salvo na sua conta.', ok: 'Limpar conversa', perigo: true });
       if (ok) { M.limparHistorico(); aviso('Conversa apagada.'); aoLimpar && aoLimpar(); }
     },
     destruir() { des(); },
