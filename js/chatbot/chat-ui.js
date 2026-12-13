@@ -17,7 +17,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     <form class="chat-form" autocomplete="off">
       <button class="btn btn-sec chat-sug-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="${idPainel}" title="Sugestões" aria-label="Sugestões">${icone('dicas')}<span>Sugestões</span></button>
       <div class="chat-campo">
-        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Ex.: 23 às 7" aria-label="Escreva sua mensagem"></textarea>
+        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Ex.: 23:00 às 07:00" aria-label="Escreva sua mensagem"></textarea>
         <span class="chat-contador" aria-live="off">0/${M.LIMITES.MAX_CARACTERES}</span>
       </div>
       <button class="btn btn-primario chat-enviar" type="submit" aria-label="Enviar mensagem">${icone('enviar')}</button>
@@ -113,7 +113,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre seu sono ou peça para eu fazer algo: mande só os horários, como <b>"23 às 7"</b>, e eu registro sua noite. Toque em <b>Sugestões</b> para ver tudo o que eu sei fazer. Funciona aqui mesmo, sem internet e sem IA externa.</p>`;
+      boas.innerHTML = `${mascote(56)}<h3>Olá! Sou o Assistente do Sono.</h3><p>Pergunte sobre seu sono ou peça para eu fazer algo: mande os horários, como <b>"Dormi às 23:00 e acordei às 07:00"</b>, e eu registro sua noite. Toque em <b>Sugestões</b> para ver tudo o que eu sei fazer. Funciona aqui mesmo, sem internet e sem IA externa.</p>`;
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
     } else msgs.querySelector('.chat-boas')?.remove();
     if (est.respondendo) {
