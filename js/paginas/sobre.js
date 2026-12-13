@@ -7,18 +7,19 @@ const TECNOLOGIAS = [
   ['codigo', 'HTML', 'Estrutura das páginas.'],
   ['brilho', 'CSS', 'Visual, layout responsivo para celular e computador, temas claro/escuro e animações.'],
   ['config', 'JavaScript', 'Funcionalidades, cálculos, calendário e o chatbot local.'],
-  ['estatisticas', 'Chart.js', 'Gráficos (incluído localmente no projeto).'],
-  ['dados', 'localStorage', 'Armazenamento dos dados no próprio navegador.'],
+  ['estatisticas', 'Chart.js', 'Gráficos, carregados só quando aparecem na tela.'],
+  ['dados', 'Supabase', 'Contas, login e banco de dados PostgreSQL com acesso restrito a cada pessoa.'],
+  ['brilho', 'Vite', 'Empacotamento e publicação do site.'],
   ['lua', 'SVG', 'Mini logo, mascote e ícones.'],
   ['github', 'GitHub Pages', 'Publicação do site.'],
 ];
 const FAQ = [
-  ['Preciso criar conta?', 'Não. O site funciona sem cadastro.'],
-  ['Onde ficam meus dados?', 'Ficam salvos no seu navegador, neste dispositivo. Nada é enviado para servidores.'],
-  ['Posso usar em mais de um dispositivo?', 'Os dados não sincronizam automaticamente. Use a exportação e a importação de backup (em Configurações) para levar seus dados.'],
+  ['Preciso criar conta?', 'Sim. A conta guarda suas noites com segurança e permite usar o site em qualquer aparelho.'],
+  ['Onde ficam meus dados?', 'Na sua conta, num banco de dados protegido. Só você consegue ler e alterar suas noites.'],
+  ['Posso usar em mais de um dispositivo?', 'Sim. Entre com o mesmo e-mail e senha em qualquer celular ou computador.'],
   ['O Assistente do Sono usa inteligência artificial externa?', 'Não. Ele funciona localmente, no próprio site, com palavras-chave e reconhecimento de intenções.'],
   ['O site substitui uma avaliação médica?', 'Não. As informações são gerais e não servem como diagnóstico.'],
-  ['Funciona sem internet?', 'Depois de aberto, os cálculos, gráficos e o assistente funcionam no próprio navegador, sem depender de serviços externos.'],
+  ['Funciona sem internet?', 'Depois de aberto, sim: você continua registrando e vendo gráficos. As alterações ficam guardadas no aparelho e são enviadas quando a conexão voltar.'],
 ];
 
 export function montar(el) {
@@ -26,9 +27,9 @@ export function montar(el) {
   <section class="sobre-heroi card entra">
     <div class="sobre-logo">${logo(88)}</div>
     <div>
-      <span class="pilula roxo">v1.0</span>
+      <span class="pilula roxo">v2.0</span>
       <h1>Sono em Dia</h1>
-      <p class="sub">Um site para acompanhar seus hábitos de sono, com registros, gráficos, calendário, metas, planejador e um assistente local — tudo salvo no seu navegador, sem cadastro.</p>
+      <p class="sub">Um site para acompanhar seus hábitos de sono, com registros, gráficos, calendário, metas, planejador e um assistente local, com seus dados salvos na sua conta.</p>
     </div>
   </section>
 

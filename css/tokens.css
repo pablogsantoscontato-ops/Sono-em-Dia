@@ -1,114 +1,127 @@
 /* ==========================================================
-   Design tokens — Sono em Dia
-   Identidade sóbria de produto: uma cor de marca (azul-noite),
-   um acento quente (âmbar, "luz da lua"), neutros e superfícies planas.
-   Os nomes --roxo/--roxo-2 foram mantidos por compatibilidade:
-   --roxo = cor de marca para fundos, --roxo-2 = marca para texto/ícones.
+   Design tokens — Sono em Dia 2.0
+   Ideia: "do anoitecer ao amanhecer". A noite é índigo profundo (não preto),
+   a marca é lavanda e o único acento quente é o âmbar da luz da lua.
+   O elemento-assinatura é a faixa da noite (componentes/faixaNoite.js).
+   Os nomes antigos (--roxo, --roxo-2, --card...) continuam valendo,
+   apontando para os papéis novos, para não quebrar nenhuma tela.
    ========================================================== */
-@font-face {
-  font-family: "Inter";
-  src: url("../vendor/fonts/inter-latin-wght.woff2") format("woff2");
-  font-weight: 100 900; font-style: normal; font-display: swap;
-}
-
 :root {
-  /* Marca (tema escuro — padrão) */
-  --roxo: #4A67E8;
-  --roxo-2: #93A8FF;
-  --azul: #4A67E8;
-  --ciano: #6CB4EE;
-  --acento: #F0B44C;
-  --sobre-marca: #FFFFFF;
-  --grad: var(--roxo);
-  --grad-suave: rgba(74, 103, 232, .14);
-  --marca-10: rgba(74, 103, 232, .10);
-  --marca-20: rgba(74, 103, 232, .22);
-  --marca-35: rgba(147, 168, 255, .45);
+  /* Tipografia: Bricolage Grotesque (títulos e números grandes) + Instrument Sans (interface e texto) */
+  --fonte: "Instrument Sans Variable", "Instrument Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --fonte-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", var(--fonte);
+  /* Escala ~1.2 (terça menor), base 16px */
+  --fs-xs: .75rem;    /* 12 */
+  --fs-sm: .8125rem;  /* 13 */
+  --fs-md: .9375rem;  /* 15 */
+  --fs-lg: 1.125rem;  /* 18 */
+  --fs-xl: 1.375rem;  /* 22 */
+  --fs-2xl: 1.875rem; /* 30 */
+  --fs-3xl: 2.75rem;  /* 44 */
 
-  /* Status em relação à meta */
-  --verde: #4CC38A;
-  --amarelo: #E5A93B;
-  --vermelho: #EF6B6B;
-
-  /* Superfícies */
-  --fundo: #0E1117;
-  --fundo-2: #12161E;
-  --card: #161B23;
-  --card-solido: #161B23;
-  --card-2: #1C222C;
-  --borda: #242B36;
-  --borda-2: #313947;
-  --grade: rgba(148, 160, 180, .14);
-  --texto: #E9ECF1;
-  --texto-2: #A3ABB8;
-  --texto-3: #6E7784;
-  --sombra: 0 1px 2px rgba(0, 0, 0, .3);
-  --sombra-hover: 0 6px 18px -8px rgba(0, 0, 0, .6);
-  --sombra-flutuante: 0 12px 32px -12px rgba(0, 0, 0, .7);
-  --brilho-fundo: none;
-
-  /* Tipografia */
-  --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --fonte-display: var(--fonte);
-  --fs-xs: .75rem;
-  --fs-sm: .8125rem;
-  --fs-md: .9375rem;
-  --fs-lg: 1.0625rem;
-  --fs-xl: 1.375rem;
-  --fs-2xl: 1.75rem;
-  --fs-3xl: 2.25rem;
-
-  /* Espaçamentos */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e10: 40px;
 
-  /* Bordas */
+  /* Raios em hierarquia: painéis > controles > detalhes */
   --r-sm: 6px;
   --r: 10px;
-  --r-lg: 12px;
+  --r-lg: 18px;
   --r-pill: 999px;
 
-  /* Layout */
-  --sidebar: 248px;
+  --sidebar: 252px;
   --topo-movel: 56px;
   --barra-inf: 64px;
   --seguro-inf: env(safe-area-inset-bottom, 0px);
 
-  /* Movimento */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --t-rapido: .15s;
   --t: .25s;
   --t-lento: .5s;
 
+  /* ---------- Tema escuro: Noite ---------- */
+  --noite-0: #0D1222;   /* fundo */
+  --noite-1: #131A2E;   /* superfícies */
+  --noite-2: #1A2239;   /* superfície elevada / campos */
+  --linha: #262F4A;
+  --linha-2: #36405F;
+
+  --fundo: var(--noite-0);
+  --fundo-2: var(--noite-0);
+  --card: var(--noite-1);
+  --card-solido: var(--noite-1);
+  --card-2: var(--noite-2);
+  --campo: #0F1527;
+  --borda-campo: #5B6588;   /* contorno de campos: 3:1 sobre o fundo (WCAG 1.4.11) */
+  --borda: var(--linha);
+  --borda-2: var(--linha-2);
+  --grade: rgba(167, 176, 210, .13);
+  --veu: rgba(5, 8, 18, .66);
+
+  --texto: #ECEEF7;
+  --texto-2: #ADB4CC;
+  --texto-3: #8A92AE;
+
+  --marca: #A3ADFF;          /* lavanda: texto, ícones e destaques */
+  --marca-forte: #5A62E0;    /* preenchimento de botões (texto branco) */
+  --sobre-marca: #FFFFFF;
+  --acento: #F3C26B;         /* âmbar: luz da lua, uso raro */
+  --sono-ini: #7C86F2;       /* faixa da noite: começo (anoitecer) */
+  --sono-fim: #F3C26B;       /* faixa da noite: fim (amanhecer) */
+
+  --verde: #5FD0A0;
+  --amarelo: #EDB45C;
+  --vermelho: #F28B8B;
+  --ciano: #79C3F2;
+
+  --sombra: none;
+  --sombra-hover: 0 10px 30px -18px rgba(0, 0, 0, .8);
+  --sombra-flutuante: 0 24px 48px -20px rgba(0, 0, 0, .75);
+
+  /* Compatibilidade com nomes antigos */
+  --roxo: var(--marca-forte);
+  --roxo-2: var(--marca);
+  --azul: var(--sono-ini);
+  --grad: var(--marca-forte);
+  --grad-suave: color-mix(in srgb, var(--marca) 10%, transparent);
+  --marca-10: color-mix(in srgb, var(--marca) 10%, transparent);
+  --marca-20: color-mix(in srgb, var(--marca) 22%, transparent);
+  --marca-35: color-mix(in srgb, var(--marca) 40%, transparent);
+  --brilho-fundo: none;
+
   color-scheme: dark;
 }
 
-/* Tema claro */
+/* ---------- Tema claro: Amanhecer ---------- */
 :root[data-tema="claro"] {
-  --roxo: #3352D1;
-  --roxo-2: #2D49C2;
-  --azul: #3352D1;
-  --ciano: #1F7FC4;
-  --acento: #C9861A;
-  --grad-suave: rgba(51, 82, 209, .07);
-  --marca-10: rgba(51, 82, 209, .07);
-  --marca-20: rgba(51, 82, 209, .16);
-  --marca-35: rgba(51, 82, 209, .38);
-  --verde: #1F8F5B;
-  --amarelo: #B7791F;
-  --vermelho: #D14343;
-  --fundo: #F6F6F3;
-  --fundo-2: #FFFFFF;
+  --fundo: #F2F3F8;
+  --fundo-2: #F2F3F8;
   --card: #FFFFFF;
   --card-solido: #FFFFFF;
-  --card-2: #F2F2EE;
-  --borda: #E4E3DE;
-  --borda-2: #D3D1CA;
-  --grade: rgba(30, 35, 45, .08);
-  --texto: #181B22;
-  --texto-2: #545A66;
-  --texto-3: #878C96;
-  --sombra: 0 1px 2px rgba(20, 24, 33, .05);
-  --sombra-hover: 0 6px 16px -8px rgba(20, 24, 33, .18);
-  --sombra-flutuante: 0 12px 32px -12px rgba(20, 24, 33, .28);
+  --card-2: #EAECF4;
+  --campo: #FFFFFF;
+  --borda-campo: #7D839C;
+  --borda: #DDE0EB;
+  --borda-2: #C3C8D9;
+  --grade: rgba(28, 34, 60, .09);
+  --veu: rgba(20, 24, 44, .45);
+
+  --texto: #141A2E;
+  --texto-2: #474E66;
+  --texto-3: #5F6680;
+
+  --marca: #3F47B8;
+  --marca-forte: #3F47B8;
+  --sobre-marca: #FFFFFF;
+  --acento: #8F5A00;
+  --sono-ini: #5A62E0;
+  --sono-fim: #E0A23B;
+
+  --verde: #127A50;
+  --amarelo: #8A5300;
+  --vermelho: #BE3434;
+  --ciano: #1A68A8;
+
+  --sombra: 0 1px 2px rgba(20, 26, 46, .04);
+  --sombra-hover: 0 12px 28px -18px rgba(20, 26, 46, .28);
+  --sombra-flutuante: 0 24px 48px -20px rgba(20, 26, 46, .32);
   color-scheme: light;
 }

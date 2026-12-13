@@ -5,6 +5,8 @@ import { icone } from '../icones.js';
 import { $, esc, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { formMetasHTML, ligarFormMetas } from './metas.js';
 import * as B from '../backup.js';
+import * as Auth from '../servicos/auth.js';
+import { montarStatusSync } from '../componentes/statusSync.js';
 
 /** Gera noites fictícias claramente marcadas como demonstração. */
 export function diasDisponiveisDemo() { return Math.max(0, D.diferencaDias(D.INAUGURACAO, D.hojeISO())); }
@@ -32,18 +34,46 @@ export function gerarDemo(qtd) {
   return lista;
 }
 
-export function montar(el) {
+let pararSync = null;
+export function desmontar() { if (pararSync) { pararSync(); pararSync = null; } }
+
+export function montar(el, params = {}) {
   const p = A.prefs();
+  const u = A.usuarioAtual() || {};
   const render = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
   const regs = A.registros();
-  const kb = (A.usoArmazenamento() / 1024).toFixed(1);
 
   el.innerHTML = `
   <div class="cab-pagina entra">
     <div><div class="cab-titulo"><h1>Configurações</h1>${botaoAjuda('backup')}</div>
-    <p class="sub">Metas, preferências, seus dados e informações sobre o funcionamento do site.</p></div>
+    <p class="sub">Sua conta, metas, preferências e cópias dos seus dados.</p></div>
   </div>
   <div class="grade grade-config">
+    <section class="card entra" id="sec-conta">
+      <div class="card-cab"><h2>${icone('usuario')} Sua conta</h2><span id="c-sync"></span></div>
+      <div class="conta-id"><span class="avatar avatar-g">${esc(((p.nome || u.email || '?')[0] || '?').toUpperCase())}</span>
+        <div><b>${esc(p.nome || 'Sem nome definido')}</b><small>${esc(u.email || '')}</small></div></div>
+      <div class="campo"><label for="c-nome">Como quer ser chamado</label><input id="c-nome" maxlength="40" value="${esc(p.nome)}" autocomplete="given-name"><p class="campo-dica">Aparece na saudação do Início.</p></div>
+      <details class="conta-det">
+        <summary>${icone('cadeado')} Alterar senha</summary>
+        <form id="f-senha" class="conta-form" novalidate>
+          <div class="campo"><label for="c-s1">Nova senha</label><input id="c-s1" type="password" autocomplete="new-password" maxlength="72" aria-describedby="c-s1-dica"><p class="campo-dica" id="c-s1-dica">Pelo menos 8 caracteres, com letras e números.</p></div>
+          <div class="campo"><label for="c-s2">Repita a nova senha</label><input id="c-s2" type="password" autocomplete="new-password" maxlength="72"></div>
+          <p class="erro-txt" role="alert" hidden></p>
+          <button class="btn btn-sec btn-peq" type="submit">Salvar nova senha</button>
+        </form>
+      </details>
+      <details class="conta-det">
+        <summary>${icone('email')} Alterar e-mail</summary>
+        <form id="f-email" class="conta-form" novalidate>
+          <div class="campo"><label for="c-email">Novo e-mail</label><input id="c-email" type="email" autocomplete="email" spellcheck="false" autocapitalize="off"><p class="campo-dica">Enviaremos um link de confirmação. A troca só vale depois que você confirmar.</p></div>
+          <p class="erro-txt" role="alert" hidden></p>
+          <button class="btn btn-sec btn-peq" type="submit">Enviar confirmação</button>
+        </form>
+      </details>
+      <button type="button" class="btn btn-fantasma" id="c-sair">${icone('sair')} Sair da conta</button>
+    </section>
+
     <section class="card entra">
       <div class="card-cab"><h2>${icone('metas')} Metas</h2></div>
       ${formMetasHTML(A.metas())}
@@ -51,8 +81,7 @@ export function montar(el) {
 
     <section class="card entra">
       <div class="card-cab"><h2>${icone('usuario')} Preferências</h2></div>
-      <div class="campo"><label for="c-nome">Seu nome (opcional, usado na saudação)</label><input id="c-nome" maxlength="40" value="${esc(p.nome)}" placeholder="Como quer ser chamado(a)?" autocomplete="given-name"></div>
-      <div class="alternar"><div><b>Tema</b><small>Escuro, claro ou igual ao sistema</small></div>
+      <div class="alternar"><div><b>Tema</b><small>Vale para este aparelho</small></div>
         <div class="segmentos" id="c-tema">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Sistema']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.tema === v}" class="${p.tema === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
       <div class="alternar"><div><b>Animações</b><small>Reduza ou desative os movimentos do site</small></div>
         <div class="segmentos" id="c-anim">${[['normais', 'Normais'], ['reduzidas', 'Reduzidas'], ['desligadas', 'Desligadas']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.animacoes === v}" class="${p.animacoes === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
@@ -76,7 +105,7 @@ export function montar(el) {
 
     <section class="card entra" id="sec-backup">
       <div class="card-cab"><h2>${icone('dados')} Cópia de segurança</h2></div>
-      <p class="mini">Seus dados ficam só neste navegador. Baixe uma cópia para guardar ou para levar a outro celular/computador. A cópia inclui noites registradas, metas, preferências, dicas em prática e a conversa com o assistente.</p>
+      <p class="mini">Seus dados já ficam salvos na sua conta. Se quiser um arquivo próprio, baixe uma cópia com noites, metas, preferências, dicas em prática e a conversa com o assistente.</p>
       <div class="botoes-col">
         <button class="btn btn-primario" id="exportar">${icone('download')} Baixar cópia dos meus dados</button>
         <button class="btn btn-sec" id="exportar-csv">${icone('estatisticas')} Baixar planilha (Excel / Google Planilhas)</button>
@@ -91,24 +120,53 @@ export function montar(el) {
 
     <section class="card entra zona-perigo">
       <div class="card-cab"><h2>${icone('alerta')} Limpeza dos dados</h2></div>
-      <p class="mini">Remove noites registradas, metas, preferências, dicas em prática e a conversa com o assistente deste navegador. Não pode ser desfeito — baixe uma cópia antes, se quiser guardar.</p>
+      <p class="mini">Apaga da sua conta as noites registradas, metas, nome, dicas em prática e a conversa com o assistente. A conta continua existindo. Não pode ser desfeito: baixe uma cópia antes, se quiser guardar.</p>
       <button class="btn btn-perigo" id="apagar">${icone('lixo')} Apagar todos os dados</button>
     </section>
 
     <section class="card entra">
       <div class="card-cab"><h2>${icone('sobre')} Como o sistema funciona</h2></div>
       <ul class="info-lista">
-        <li>Os dados ficam no <b>localStorage</b> deste navegador (prefixo <code>${A.PREFIXO}</code>), sem cadastro e sem servidor.</li>
-        <li>Não há sincronização automática entre dispositivos — use o backup.</li>
-        <li>Espaço usado: <b>${kb} KB</b>. O histórico do chat tem limite próprio de ~200 KB.</li>
+        <li>Seus dados ficam na sua conta, num banco de dados protegido: só você consegue ler e alterar suas noites.</li>
+        <li>Cada alteração aparece na hora e é enviada em seguida. O indicador de nuvem mostra quando tudo foi salvo.</li>
+        <li>Sem internet, as alterações ficam guardadas neste aparelho e são enviadas quando a conexão voltar.</li>
+        <li>Neste aparelho ficam apenas o tema e a preferência de animações.</li>
         <li>Cálculos de data tratam anos bissextos e noites que passam da meia-noite.</li>
-        <li>Gráficos com Chart.js local, desenhados sob demanda.</li>
-        <li>Versão dos dados: ${A.VERSAO_DADOS}.</li>
+        <li>Os gráficos agrupam por dia, semana, mês ou ano conforme o período, sem alterar seus registros.</li>
       </ul>
     </section>
   </div>`;
 
   ligarFormMetas(el, render);
+
+  /* ---------- Conta ---------- */
+  pararSync = montarStatusSync($('#c-sync', el));
+  if (params.secao === 'conta') setTimeout(() => $('#sec-conta', el)?.scrollIntoView({ block: 'start' }), 60);
+  $('#c-sair', el).addEventListener('click', async () => (await import('../app.js')).sairDaConta());
+  const erroForm = (f, msg) => { const e = $('.erro-txt', f); e.textContent = msg; e.hidden = !msg; };
+  $('#f-senha', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, s1 = $('#c-s1', f).value, s2 = $('#c-s2', f).value;
+    const prob = Auth.validarSenha(s1);
+    if (prob) return erroForm(f, prob);
+    if (s1 !== s2) return erroForm(f, 'As duas senhas estão diferentes.');
+    erroForm(f, ''); const b = f.querySelector('button'); b.disabled = true;
+    const r = await Auth.definirSenha(s1);
+    b.disabled = false;
+    if (!r.ok) return erroForm(f, r.erro);
+    f.reset(); f.closest('details').open = false; aviso('Senha alterada.');
+  });
+  $('#f-email', el).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, novo = $('#c-email', f).value.trim();
+    if (!Auth.emailValido(novo)) return erroForm(f, 'Informe um e-mail válido, como nome@exemplo.com.');
+    if (novo.toLowerCase() === (u.email || '').toLowerCase()) return erroForm(f, 'Este já é o e-mail da sua conta.');
+    erroForm(f, ''); const b = f.querySelector('button'); b.disabled = true;
+    const r = await Auth.trocarEmail(novo);
+    b.disabled = false;
+    if (!r.ok) return erroForm(f, r.erro);
+    f.reset(); f.closest('details').open = false; aviso('Enviamos um link de confirmação para o novo e-mail.', 'info', 5000);
+  });
 
   $('#c-bv', el).addEventListener('click', async () => (await import('../boasVindas.js')).abrirBoasVindas());
   $('#c-nome', el).addEventListener('change', (e) => { A.salvarPrefs({ nome: e.target.value.trim() }); aviso('Nome salvo.'); });
@@ -121,7 +179,7 @@ export function montar(el) {
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
   $('#c-mascote', el).addEventListener('change', (e) => { A.salvarPrefs({ mascote: e.target.checked }); aviso(e.target.checked ? 'Assistente flutuante ativado.' : 'Assistente flutuante oculto.'); });
 
-  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); if (n < 0) { aviso('O navegador está sem espaço para guardar os dados de demonstração.', 'erro'); return; } aviso(`${n} ${n === 1 ? 'noite' : 'noites'} de demonstração ${n === 1 ? 'carregada' : 'carregadas'}.`); render(); });
+  $('#demo-60', el)?.addEventListener('click', () => { const n = A.adicionarVarios(gerarDemo(60)); aviso(`${n} ${n === 1 ? 'noite' : 'noites'} de demonstração ${n === 1 ? 'carregada' : 'carregadas'}.`); render(); });
   $('#demo-rem', el)?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: 'Remover demonstração?', texto: 'Apenas os registros marcados como demonstração serão apagados.', ok: 'Remover', perigo: true }))) return;
     const n = A.removerDemonstracao(); aviso(`${n} registros de demonstração removidos.`); render();
@@ -186,7 +244,7 @@ export function montar(el) {
   zona.addEventListener('drop', (e) => { const arq = e.dataTransfer?.files?.[0]; if (arq) processarArquivo(arq); });
 
   $('#apagar', el).addEventListener('click', async () => {
-    if (!(await confirmar({ titulo: 'Apagar todos os dados?', texto: 'Todas as noites, metas, preferências, dicas em prática e a conversa com o assistente serão removidas deste navegador. Essa ação não pode ser desfeita.', ok: 'Apagar tudo', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Apagar todos os dados?', texto: 'Todas as noites, metas, nome, dicas em prática e a conversa com o assistente serão apagadas da sua conta. Essa ação não pode ser desfeita.', ok: 'Apagar tudo', perigo: true }))) return;
     if (!(await confirmar({ titulo: 'Tem certeza?', texto: 'Última confirmação: os dados serão apagados permanentemente.', ok: 'Sim, apagar', perigo: true }))) return;
     A.apagarTudo();
     const chat = await import('../chatbot/motor.js'); chat.limparHistorico();

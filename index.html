@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#0E1117">
-  <meta name="description" content="Sono em Dia — plataforma para acompanhar e analisar seus hábitos de sono: registros, gráficos, calendário, metas, planejador e assistente local.">
+  <meta name="theme-color" content="#0D1222">
+  <meta name="description" content="Sono em Dia: registre suas noites, acompanhe gráficos, metas e regularidade, com seus dados salvos na sua conta.">
   <title>Sono em Dia</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="apple-touch-icon" href="assets/favicon.svg">
-  <link rel="preload" href="vendor/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="apple-touch-icon" href="/assets/favicon.svg">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/componentes.css">
   <link rel="stylesheet" href="css/paginas.css">
+  <link rel="stylesheet" href="css/auth.css">
   <script>
     /* Aplica o tema antes de desenhar a página (evita "piscar"). */
     (function () {
@@ -28,8 +28,9 @@
   </script>
 </head>
 <body>
-  <div id="carregando" class="carregando" aria-hidden="true">
-    <svg class="carregando-logo" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2B3FA8"/><path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#FFFFFF"/><path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F0B44C"/></svg>
+  <div id="carregando" class="carregando">
+    <svg class="carregando-logo" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#232A6B"/><path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#E9EBFF"/><path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F3C26B"/></svg>
+    <p id="carregando-txt" role="status">Abrindo o Sono em Dia…</p>
   </div>
 
   <a class="pular" href="#conteudo" id="pular">Pular para o conteúdo</a>
@@ -37,8 +38,7 @@
   <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
     <a class="marca" href="#dashboard" aria-label="Sono em Dia — início">
       <span class="marca-logo" id="logo-pc"></span>
-      <span class="marca-nome">Sono <b>em Dia</b></span>
-      <span class="versao">v1.0</span>
+      <span class="marca-nome">Sono em Dia</span>
     </a>
     <nav id="nav-lateral" class="nav-lateral"></nav>
     <div class="sidebar-rodape" id="sidebar-rodape"></div>
@@ -46,13 +46,14 @@
 
   <header class="topo-movel">
     <a class="marca-compacta" href="#dashboard" aria-label="Sono em Dia — início" id="logo-movel"></a>
-    <span class="topo-titulo" id="titulo-movel">Dashboard</span>
+    <span class="topo-titulo" id="titulo-movel">Início</span>
+    <span id="sync-movel"></span>
     <button class="btn-tema btn-tema-icone" id="tema-movel" type="button" aria-label="Alternar tema claro/escuro"></button>
   </header>
 
   <div class="principal">
     <header class="topo-pc">
-      <div class="trilha"><span class="trilha-app">Sono em Dia</span><span class="trilha-sep">/</span><span id="titulo-pc">Dashboard</span></div>
+      <div class="trilha"><span class="trilha-app">Sono em Dia</span><span class="trilha-sep">/</span><span id="titulo-pc">Início</span></div>
       <div class="topo-acoes">
         <span class="atalho-dica" title="Atalhos de teclado"><kbd>N</kbd> novo registro <kbd>/</kbd> pesquisar</span>
         <button class="btn-tema" id="tema-pc" type="button" aria-label="Alternar tema claro/escuro"></button>
@@ -68,8 +69,7 @@
   <div id="avisos" class="avisos" aria-live="polite"></div>
   <div id="mascote-raiz"></div>
 
-  <noscript><p style="padding:24px;color:#fff">O Sono em Dia precisa de JavaScript ativado para funcionar.</p></noscript>
-  <script src="vendor/chart.umd.js" defer></script>
-  <script type="module" src="js/app.js"></script>
+  <noscript><p style="padding:24px">O Sono em Dia precisa de JavaScript ativado para funcionar.</p></noscript>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>

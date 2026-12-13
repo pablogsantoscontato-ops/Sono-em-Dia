@@ -161,14 +161,14 @@ export function montar(el, params) {
     const offset = D.diaSemana(D.paraISO(a, m, 1));
     const dias = D.diasNoMes(m, a);
     const hojeIso = D.hojeISO();
-    let html = `<div class="cal-semana" aria-hidden="true">${D.DIAS_CURTOS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grade" role="grid">`;
+    let html = `<div class="cal-semana" aria-hidden="true">${D.DIAS_CURTOS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grade">`;
     for (let i = 0; i < offset; i++) html += '<span class="cal-vazio" aria-hidden="true"></span>';
     for (let d = 1; d <= dias; d++) {
       const iso = D.paraISO(a, m, d);
       const { r, ef, cl } = infoNoite(iso, mapa, meta);
       const dica = r ? `${D.fmtData(iso)}: ${D.fmtDur(ef)} · ${C.ROTULO_CLASSE[cl]}` : `${D.fmtData(iso)}: sem registro`;
       if (iso < D.INAUGURACAO) { html += `<span class="cal-dia cal-antes" aria-hidden="true" title="Antes da inauguração do site"><span class="cal-num">${d}</span></span>`; continue; }
-      html += `<button type="button" class="cal-dia cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" data-dia="${iso}" role="gridcell" aria-label="${esc(dica)}" title="${esc(dica)}" tabindex="${iso === (selecionado || hojeIso) ? 0 : -1}">
+      html += `<button type="button" class="cal-dia cal-${COR[cl]}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" data-dia="${iso}" aria-label="${esc(dica)}" title="${esc(dica)}" tabindex="${iso === (selecionado || hojeIso) ? 0 : -1}">
         <span class="cal-num">${d}</span>${r ? `<span class="cal-h">${D.fmtDur(ef, true)}</span>` : ''}</button>`;
     }
     corpo.innerHTML = html + '</div>';
@@ -204,7 +204,7 @@ export function montar(el, params) {
   }
 
   function marcarSel() {
-    $$('.cal-grade .cal-dia', corpo).forEach((b) => { const s = b.dataset.dia === selecionado; b.classList.toggle('sel', s); b.setAttribute('aria-selected', s); if (s) b.tabIndex = 0; });
+    $$('.cal-grade .cal-dia', corpo).forEach((b) => { const s = b.dataset.dia === selecionado; b.classList.toggle('sel', s); b.setAttribute('aria-pressed', s); if (s) b.tabIndex = 0; });
   }
 
   function totalMes() {

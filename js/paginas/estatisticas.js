@@ -8,14 +8,23 @@ import { graficoSobDemanda, cores, corClasse, htmlVazio, gradienteArea, hexAlpha
 
 const FILTROS = [
   { id: '7', rot: '7 dias' }, { id: '30', rot: '30 dias' }, { id: '90', rot: '90 dias' },
-  { id: '6m', rot: '6 meses' }, { id: '1a', rot: '1 ano' }, { id: 'tudo', rot: 'Todo o período' }, { id: 'pers', rot: 'Personalizado' },
+  { id: '6m', rot: '6 meses' }, { id: '1a', rot: '1 ano' }, { id: '5a', rot: '5 anos' }, { id: '10a', rot: '10 anos' },
+  { id: 'tudo', rot: 'Tudo' }, { id: 'pers', rot: 'Personalizado' },
 ];
 const MODOS = [{ id: 'auto', rot: 'Automático' }, { id: 'dia', rot: 'Por dia' }, { id: 'semana', rot: 'Por semana' }, { id: 'mes', rot: 'Por mês' }, { id: 'ano', rot: 'Por ano' }];
-const MAX_BALDES = 400; // nunca desenha barras demais (evita travar)
+const MAX_BALDES = 400; // teto absoluto de barras/pontos por gráfico (evita travar)
+/** Quantas barras cabem com legibilidade na largura atual (~7px por barra, mínimo 24). */
+function maxBaldes() {
+  const g = document.getElementById('g1');
+  const larg = g ? g.clientWidth : window.innerWidth;
+  return Math.max(24, Math.min(MAX_BALDES, Math.floor((larg || 360) / 7)));
+}
 const TXT_MODO = { dia: 'Uma barra por noite', semana: 'Média por semana', mes: 'Média por mês', ano: 'Média por ano' };
 let filtro = '30';
 let pers = null;
 let modoEsc = 'auto';
+let desloc = 0;          // quantos períodos para trás (navegação ‹ ›)
+let pilhaZoom = [];      // estados anteriores ao ampliar uma barra
 
 /** Modo escolhido pela pessoa, ou automático; sobe de nível se geraria barras demais. */
 function modo(ini, fim) {
@@ -23,7 +32,8 @@ function modo(ini, fim) {
   const ordem = C.MODOS_AGRUPAR;
   const est = { dia: dias, semana: dias / 7, mes: dias / 30.4, ano: dias / 365 };
   let m = modoEsc === 'auto' ? C.escolherModo(ini, fim) : modoEsc;
-  while (est[m] > MAX_BALDES && m !== 'ano') m = ordem[ordem.indexOf(m) + 1];
+  const lim = maxBaldes();
+  while (est[m] > lim && m !== 'ano') m = ordem[ordem.indexOf(m) + 1];
   return m;
 }
 
@@ -31,19 +41,28 @@ function intervalo() {
   const r0 = intervaloBruto();
   return { ini: D.naoAntesDaInauguracao(r0.ini), fim: r0.fim < D.INAUGURACAO ? D.INAUGURACAO : r0.fim };
 }
+const MESES_FILTRO = { '6m': 6, '1a': 12, '5a': 60, '10a': 120 };
+const navegavel = () => filtro !== 'tudo' && filtro !== 'pers';
 function intervaloBruto() {
-  const hoje = D.hojeISO();
-  if (filtro === '1a') return { ini: D.somarDias(D.somarMeses(hoje, -12), 1), fim: hoje };
-  if (filtro === '6m') return { ini: D.somarDias(D.somarMeses(hoje, -6), 1), fim: hoje };
+  const hojeReal = D.hojeISO();
+  if (MESES_FILTRO[filtro]) {
+    const n = MESES_FILTRO[filtro];
+    const fim = D.somarMeses(hojeReal, -n * desloc);
+    return { ini: D.somarDias(D.somarMeses(fim, -n), 1), fim };
+  }
+  const hoje = D.somarDias(hojeReal, -(+filtro || 30) * desloc);
   if (filtro === 'tudo') {
     const r = registros();
     return r.length ? { ini: r[0].dataDormir, fim: r[r.length - 1].dataDormir > hoje ? r[r.length - 1].dataDormir : hoje } : C.intervaloUltimos(7);
   }
   if (filtro === 'pers' && pers) return pers;
-  return C.intervaloUltimos(+filtro || 30);
+  return C.intervaloUltimos(+filtro || 30, hoje);
 }
 const hrs = (min) => (min === null || min === undefined ? null : +(min / 60).toFixed(2));
 const fmtH = (v) => { const h = Math.floor(v), m = Math.round((v - h) * 60); return `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
+
+let ro = null;
+export function desmontar() { if (ro) { ro.disconnect(); ro = null; } }
 
 export function montar(el) {
   el.innerHTML = `
@@ -52,7 +71,7 @@ export function montar(el) {
     <p class="sub">Gráficos que se ajustam ao período: de uma semana até 30 anos de noites, sem travar.</p></div>
   </div>
   <div class="filtros-est entra">
-    <div class="segmentos" role="tablist" aria-label="Período">${FILTROS.map((f) => `<button role="tab" data-f="${f.id}" aria-selected="${f.id === filtro}">${f.rot}</button>`).join('')}</div>
+    <div class="segmentos" role="group" aria-label="Período">${FILTROS.map((f) => `<button type="button" data-f="${f.id}" aria-pressed="${f.id === filtro}">${f.rot}</button>`).join('')}</div>
     <div class="pers" id="pers" ${filtro === 'pers' ? '' : 'hidden'}>
       <div class="campo"><label for="p-ini">De</label><input type="date" id="p-ini" min="${D.INAUGURACAO}"></div>
       <div class="campo"><label for="p-fim">Até</label><input type="date" id="p-fim" min="${D.INAUGURACAO}"></div>
@@ -61,11 +80,16 @@ export function montar(el) {
     <div class="filtros-linha">
       <div class="campo campo-peq"><label for="e-modo">Agrupar</label><select id="e-modo">${MODOS.map((m) => `<option value="${m.id}" ${m.id === modoEsc ? 'selected' : ''}>${m.rot}</option>`).join('')}</select></div>
     </div>
-    <p class="mini" id="periodo-txt"></p>
+    <div class="periodo-nav">
+      <button type="button" class="btn-icone" id="p-ant" aria-label="Período anterior" title="Período anterior">${icone('esq')}</button>
+      <p class="periodo-txt" id="periodo-txt" aria-live="polite"></p>
+      <button type="button" class="btn-icone" id="p-prox" aria-label="Próximo período" title="Próximo período">${icone('dir')}</button>
+    </div>
+    <div class="zoom-barra" id="zoom-barra" hidden><span id="zoom-txt"></span><button type="button" class="btn btn-sec btn-peq" id="zoom-voltar">${icone('esq')} Voltar ao período anterior</button></div>
   </div>
   <section class="grade grade-resumo" id="resumo"></section>
   <section class="grade grade-graf">
-    <article class="card entra span-2"><div class="card-cab"><h2>${icone('estatisticas')} Horas dormidas</h2><span class="mini" id="modo-txt"></span></div><div class="grafico-caixa alto" id="g1"></div></article>
+    <article class="card entra span-2"><div class="card-cab"><h2>${icone('estatisticas')} Horas dormidas</h2><span class="mini" id="modo-txt"></span></div><div class="grafico-caixa alto" id="g1"></div><p class="grafico-dica" id="g1-dica" hidden>Toque ou clique numa barra para ampliar aquele período.</p></article>
     <article class="card entra"><div class="card-cab"><h2>${icone('subir')} <span id="g2-tit">Evolução semanal</span></h2></div><div class="grafico-caixa" id="g2"></div></article>
     <article class="card entra"><div class="card-cab"><h2>${icone('relogio')} Regularidade dos horários</h2></div><div class="grafico-caixa" id="g3"></div></article>
     <article class="card entra"><div class="card-cab"><h2>${icone('coracao')} Qualidade percebida</h2></div><div class="grafico-caixa" id="g4"></div></article>
@@ -95,6 +119,8 @@ export function montar(el) {
             label: (ctx) => { if (ctx.datasetIndex === 1) return `Meta: ${D.fmtDur(meta)}`; const b = ag.baldes[ctx.dataIndex]; if (b.media === null) return 'Sem registro'; return `${ag.modo === 'dia' ? 'Dormiu' : 'Média'}: ${D.fmtDur(b.media)}${ag.modo !== 'dia' ? ` (${b.n} ${b.n === 1 ? 'noite' : 'noites'})` : ''} · ${C.ROTULO_CLASSE[C.classificar(b.media, meta)]}`; },
           } } },
           scales: { y: { beginAtZero: true, suggestedMax: 10, ticks: { callback: (v) => v + 'h' } } },
+          onClick: (ev, els) => { if (!els.length || ag.modo === 'dia') return; const b = ag.baldes[els[0].index]; if (b && b.n) ampliar(b); },
+          onHover: (ev, els) => { const t = ev.native && ev.native.target; if (t) t.style.cursor = els.length && ag.modo !== 'dia' ? 'zoom-in' : 'default'; },
         },
         fallback: { colunas: ['Período', 'Horas'], linhas: ag.baldes.map((b) => [b.rotulo, b.media === null ? '—' : D.fmtDur(b.media)]) },
       };
@@ -144,7 +170,7 @@ export function montar(el) {
       return {
         tipo: 'doughnut', pontos: 5,
         dados: { labels: C.SENSACOES.map((s) => s.rotulo), datasets: [{ data: cont, backgroundColor: paleta, borderColor: c.card, borderWidth: 3, hoverOffset: 6 }] },
-        opcoes: { cutout: '64%', interaction: { mode: 'nearest', intersect: true }, plugins: { legend: { position: 'right' }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw} ${ctx.raw === 1 ? 'noite' : 'noites'}` }, }, subtitle: { display: !!semInfo, text: `${semInfo} sem informação`, color: c.texto, position: 'bottom' } }, scales: { x: { display: false }, y: { display: false } } },
+        opcoes: { cutout: '64%', interaction: { mode: 'nearest', intersect: true }, plugins: { legend: { position: ($('#g4', el).clientWidth || 0) < 420 ? 'bottom' : 'right' }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw} ${ctx.raw === 1 ? 'noite' : 'noites'}` }, }, subtitle: { display: !!semInfo, text: `${semInfo} sem informação`, color: c.texto, position: 'bottom' } }, scales: { x: { display: false }, y: { display: false } } },
         fallback: { colunas: ['Sensação', 'Noites'], linhas: C.SENSACOES.map((s, i) => [s.rotulo, cont[i]]) },
       };
     },
@@ -176,6 +202,12 @@ export function montar(el) {
     const ev = r.media !== null && rAnt.media !== null ? r.media - rAnt.media : null;
     $('#periodo-txt', el).textContent = `${D.fmtData(ini)} a ${D.fmtData(fim)} · ${dias} ${dias === 1 ? "dia" : "dias"} · ${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`;
     $('#modo-txt', el).textContent = TXT_MODO[modo(ini, fim)];
+    $('#g1-dica', el).hidden = modo(ini, fim) === 'dia' || !r.n;
+    $('#p-ant', el).disabled = !navegavel() || ini <= D.INAUGURACAO;
+    $('#p-prox', el).disabled = !navegavel() || desloc === 0;
+    $('.periodo-nav', el).classList.toggle('sem-nav', !navegavel());
+    $('#zoom-barra', el).hidden = !pilhaZoom.length;
+    if (pilhaZoom.length) $('#zoom-txt', el).textContent = `Ampliado: ${D.fmtData(ini)} a ${D.fmtData(fim)}`;
     $('#g2-tit', el).textContent = { semana: 'Evolução semanal', mes: 'Evolução mensal', ano: 'Evolução anual' }[C.semanas(ini, fim).modo];
     const tile = (ic, t, v, d) => `<div class="tile entra"><div class="tile-cab"><span class="tile-ic">${icone(ic)}</span>${t}</div><div class="tile-valor">${v}</div><div class="tile-desc">${d}</div></div>`;
     if (!r.n) return `<div class="card span-all">${htmlVazio('Sem registros neste período. Escolha outro filtro ou registre noites.')}</div>`;
@@ -186,7 +218,7 @@ export function montar(el) {
       tile('menos', 'Noite mais curta', D.fmtDur(C.efetivo(r.pior), true), D.fmtData(r.pior.dataDormir)),
       tile('metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}`),
       tile('relogio', 'Regularidade', reg.score !== null ? `${reg.score}<small>/100</small>` : '—', reg.rotulo),
-      tile(ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (ev >= 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
+      tile(ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (Math.round(ev) === 0 ? 'Igual' : (ev > 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true)), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
     ].join('');
   }
 
@@ -201,10 +233,39 @@ export function montar(el) {
   }
   const atualizarDeb = debounce(() => atualizar(false), 180);
 
+  /* Zoom: ampliar uma barra (ano → meses, mês → dias...) sem recarregar dados. */
+  function ampliar(b) {
+    pilhaZoom.push({ filtro, pers, desloc, modoEsc });
+    filtro = 'pers'; pers = { ini: b.ini, fim: b.fim }; modoEsc = 'auto';
+    sincronizarControles(); atualizarDeb();
+  }
+  function sincronizarControles() {
+    $$('.segmentos [data-f]', el).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.f === filtro)));
+    $('#pers', el).hidden = filtro !== 'pers';
+    if (filtro === 'pers' && pers) { $('#p-ini', el).value = pers.ini; $('#p-fim', el).value = pers.fim; }
+    $('#e-modo', el).value = modoEsc;
+  }
+  $('#zoom-voltar', el).addEventListener('click', () => {
+    const a = pilhaZoom.pop(); if (!a) return;
+    ({ filtro, pers, desloc, modoEsc } = a);
+    sincronizarControles(); atualizarDeb();
+  });
+  $('#p-ant', el).addEventListener('click', () => { desloc++; atualizarDeb(); });
+  $('#p-prox', el).addEventListener('click', () => { if (desloc > 0) { desloc--; atualizarDeb(); } });
+
+  /* Largura mudou (girar o celular, redimensionar janela): ajusta a densidade só se o agrupamento mudar. */
+  let modoAtual = null;
+  ro = new ResizeObserver(debounce(() => {
+    const { ini, fim } = intervalo(); const m = modo(ini, fim);
+    if (modoAtual && m !== modoAtual) atualizar(false);
+    modoAtual = m;
+  }, 250));
+  ro.observe($('#g1', el));
+
   $('.segmentos', el).addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b) return;
-    filtro = b.dataset.f;
-    $$('.segmentos [data-f]', el).forEach((x) => x.setAttribute('aria-selected', x === b));
+    filtro = b.dataset.f; desloc = 0; pilhaZoom = [];
+    $$('.segmentos [data-f]', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
     $('#pers', el).hidden = filtro !== 'pers';
     if (filtro === 'pers') {
       const it = pers || C.intervaloUltimos(30);
@@ -217,7 +278,7 @@ export function montar(el) {
     const ini = $('#p-ini', el).value, fim = $('#p-fim', el).value;
     if (!D.dataValida(ini) || !D.dataValida(fim) || ini > fim) { aviso('Escolha um período válido (data inicial antes da final).', 'erro'); return; }
     if (D.diferencaDias(ini, fim) > 366 * 40) { aviso('Use um período de até 40 anos.', 'erro'); return; }
-    pers = { ini, fim };
+    pers = { ini, fim }; pilhaZoom = [];
     atualizarDeb();
   });
 

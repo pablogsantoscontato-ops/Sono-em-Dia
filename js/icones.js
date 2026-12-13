@@ -1,5 +1,12 @@
 /* Ícones SVG em traço (estilo consistente, 24x24, currentColor). */
 const P = {
+  olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  olhoFechado: '<path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.4 3.4M6.6 6.6C3.9 8.4 2 12 2 12s3.6 8 10 8c1.8 0 3.4-.5 4.8-1.3"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/>',
+  email: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>',
+  nuvem: '<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3.5 3.5 0 0 0 6 19.9h11.5Z"/>',
+  nuvemOff: '<path d="M2 2l20 20M5.8 8.3A6 6 0 0 0 4.5 13 3.5 3.5 0 0 0 6 20h11.5c.4 0 .8 0 1.2-.1M21.5 16.7A4.5 4.5 0 0 0 16 10.3a6 6 0 0 0-5.9-4.2"/>',
+  sync: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  cadeado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
   registrar: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4M17 5h4"/>',
   estatisticas: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
@@ -51,7 +58,7 @@ const P = {
   coracao: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   codigo: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
   github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.1-1.3-.3-2.5-1-3.5.3-1.1.3-2.3 0-3.5 0 0-1 0-3 1.5-2.6-.5-5.4-.5-8 0C6 2 5 2 5 2c-.3 1.2-.3 2.4 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.4.5-.7 1-.8 1.6-.2.6-.3 1.2-.2 1.9v4"/><path d="M9 18c-4.5 2-5-2-7-2"/>',
-  sair: '<path d="M18 6 6 18M6 6l12 12"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   minimizar: '<path d="m6 9 6 6 6-6"/>',
   vassoura: '<path d="M3 21h18M5 21l2-9h10l2 9M9 12V3h6v9"/>',
   expandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
@@ -63,13 +70,13 @@ export function icone(nome, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nome] || P.sobre}</svg>`;
 }
 
-/* Logo: quadrado azul-noite com lua crescente e estrela âmbar (cores fixas da marca). */
+/* Logo: quadrado índigo-noite com lua crescente e estrela âmbar (cores fixas da marca). */
 let uid = 0;
 export function logo(tamanho = 32) {
   return `<svg class="logo-svg" width="${tamanho}" height="${tamanho}" viewBox="0 0 64 64" aria-hidden="true">
-  <rect width="64" height="64" rx="14" fill="#2B3FA8"/>
-  <path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#FFFFFF"/>
-  <path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F0B44C"/>
+  <rect width="64" height="64" rx="16" fill="#232A6B"/>
+  <path d="M36 13A20 20 0 1 0 51 43 16.5 16.5 0 0 1 36 13Z" fill="#E9EBFF"/>
+  <path class="logo-estrela" d="M46 14l1.5 3.6 3.6 1.5-3.6 1.5L46 24.2l-1.5-3.6-3.6-1.5 3.6-1.5Z" fill="#F3C26B"/>
 </svg>`;
 }
 

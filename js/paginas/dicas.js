@@ -1,5 +1,5 @@
 /* Página Dicas — hábitos que ajudam a dormir melhor.
-   Cada dica pode ser marcada como "Vou praticar"; a escolha fica salva no navegador. */
+   Cada dica pode ser marcada como "Vou praticar"; a escolha fica salva na conta. */
 import { CATEGORIAS, DICAS } from '../conteudo/dicas.js';
 import { criarBusca, destacar } from '../componentes/busca.js';
 import { icone } from '../icones.js';

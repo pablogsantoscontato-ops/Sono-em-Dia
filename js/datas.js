@@ -144,7 +144,7 @@ export function fmtMesAno(a, m) { return `${NOMES_MESES[m - 1]} de ${a}`; }
 /** 450 -> "7h 30min"; negativos com sinal. */
 export function fmtDur(min, curto = false) {
   if (min === null || min === undefined || Number.isNaN(min)) return '—';
-  const neg = min < 0; let v = Math.round(Math.abs(min));
+  const neg = Math.round(min) < 0; let v = Math.round(Math.abs(min));
   const h = Math.floor(v / 60), m = v % 60;
   let s;
   if (curto) s = !h ? `${m}min` : m ? `${h}h${pad(m)}` : `${h}h`;

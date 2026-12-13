@@ -1,5 +1,5 @@
 /* ==========================================================
-   Camada de gráficos (Chart.js local em vendor/).
+   Camada de gráficos (Chart.js, carregado só quando o primeiro gráfico aparece).
    - Cria cada gráfico só quando aparece na tela (sob demanda).
    - Reaproveita o gráfico ao trocar filtros (update em vez de recriar).
    - Destrói tudo ao sair da página.
@@ -8,6 +8,16 @@
 import { movimentoReduzido, esc } from './ui.js';
 
 const ativos = new Set();
+let chartPromessa = null;
+/** Carrega o Chart.js uma única vez, sob demanda (fica fora do pacote inicial do site). */
+export function carregarChart() {
+  if (!chartPromessa) chartPromessa = import('chart.js/auto').then((m) => {
+    const Chart = m.default;
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    return Chart;
+  });
+  return chartPromessa;
+}
 const observadores = new Set();
 
 export function cores() {
@@ -86,7 +96,9 @@ function adaptar(cfg, caixa) {
       d.minBarLength = 2;
     }
   });
-  return { reais, rotulos, extra: { scales: { x: { ticks: { maxTicksLimit: cel ? 5 : (rotulos > 40 ? 10 : 14) } } } } };
+  // Rótulos do eixo X proporcionais à largura: ~1 a cada 72px, nunca sobrepostos.
+  const larg = caixa.clientWidth || (cel ? 320 : 800);
+  return { reais, rotulos, extra: { scales: { x: { ticks: { maxTicksLimit: Math.max(3, Math.min(14, Math.floor(larg / 72))) } } } } };
 }
 
 function notaPoucos(caixa, info) {
@@ -105,7 +117,7 @@ function notaPoucos(caixa, info) {
  * @param {() => {tipo, dados, opcoes, pontos, fallback}} gerar
  */
 export function graficoSobDemanda(caixa, gerar) {
-  let chart = null;
+  let chart = null, destruido = false;
   let pendente = gerar;
   const ctrl = {
     get chart() { return chart; },
@@ -114,29 +126,33 @@ export function graficoSobDemanda(caixa, gerar) {
       if (!chart) return;
       try {
         const cfg = novoGerar();
-        if (cfg.vazio) { ctrl.destruir(); caixa.innerHTML = cfg.vazio; notaPoucos(caixa, null); caixa.classList.remove('g-compacto', 'g-medio'); return; }
+        if (cfg.vazio) { chart.destroy(); ativos.delete(chart); chart = null; caixa.innerHTML = cfg.vazio; notaPoucos(caixa, null); caixa.classList.remove('g-compacto', 'g-medio'); return; }
         const info = adaptar(cfg, caixa); notaPoucos(caixa, info);
         chart.data.labels = cfg.dados.labels;
         chart.data.datasets.forEach((ds, i) => { if (cfg.dados.datasets[i]) Object.assign(ds, cfg.dados.datasets[i]); });
         if (chart.data.datasets.length !== cfg.dados.datasets.length) chart.data.datasets = cfg.dados.datasets;
         chart.options = mesclar(mesclar(opcoesBase(cfg.pontos || 0), info.extra || {}), cfg.opcoes || {});
-        chart.update();
+        caixa.dataset.pontos = (cfg.dados.labels || []).length;
+        chart.update((cfg.pontos || 0) > 150 || movimentoReduzido() ? 'none' : undefined);
       } catch (e) { console.error(e); planoB(caixa, novoGerar().fallback); }
     },
-    destruir() { if (chart) { chart.destroy(); ativos.delete(chart); chart = null; } },
+    destruir() { destruido = true; if (chart) { chart.destroy(); ativos.delete(chart); chart = null; } },
   };
-  const desenhar = () => {
+  const desenhar = async () => {
+    let Chart;
+    try { Chart = await carregarChart(); } catch (e) { console.error(e); planoB(caixa, null); caixa.classList.remove('esqueleto'); return; }
+    if (!caixa.isConnected || destruido) return;
     let cfg;
     try { cfg = pendente(); } catch (e) { console.error(e); planoB(caixa, null); caixa.classList.remove('esqueleto'); return; }
     if (cfg.vazio) { caixa.innerHTML = cfg.vazio; caixa.classList.remove('esqueleto'); return; }
     try {
-      if (typeof window.Chart === 'undefined') throw new Error('Chart.js indisponível');
       const info = adaptar(cfg, caixa); notaPoucos(caixa, info);
       caixa.innerHTML = '<canvas></canvas>';
-      chart = new window.Chart(caixa.querySelector('canvas'), {
+      chart = new Chart(caixa.querySelector('canvas'), {
         type: cfg.tipo, data: cfg.dados, options: mesclar(mesclar(opcoesBase(cfg.pontos || 0), info.extra || {}), cfg.opcoes || {}),
       });
       ativos.add(chart);
+      caixa.dataset.pontos = (cfg.dados.labels || []).length; // quantos pontos/barras foram desenhados
     } catch (e) { console.error(e); planoB(caixa, cfg.fallback); }
     caixa.classList.remove('esqueleto');
   };

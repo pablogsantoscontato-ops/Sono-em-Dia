@@ -10,12 +10,11 @@
   position: fixed; inset: 0 auto 0 0; width: var(--sidebar); z-index: 30;
   display: none; flex-direction: column; gap: var(--e4);
   padding: var(--e5) var(--e4);
-  background: var(--fundo-2);
+  background: var(--fundo);
   border-right: 1px solid var(--borda);
 }
 .marca { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; color: var(--texto); text-decoration: none !important; border-bottom: 1px solid var(--borda); }
-.marca-nome { font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
-.marca-nome b { font-weight: 700; color: var(--roxo-2); }
+.marca-nome { font-family: var(--fonte-display); font-size: 1.15rem; font-weight: 650; letter-spacing: -.025em; white-space: nowrap; }
 .versao { margin-left: auto; font-size: .68rem; font-weight: 600; padding: 2px 7px; border-radius: 7px; border: 1px solid var(--borda-2); color: var(--texto-2); font-family: ui-monospace, Consolas, monospace; }
 .marca:hover .logo-estrela, .marca-compacta:hover .logo-estrela, .marca:focus-visible .logo-estrela, .marca-compacta:active .logo-estrela { animation: cintilar .9s ease-in-out 2; }
 .logo-estrela { transform-box: fill-box; transform-origin: center; }
@@ -25,19 +24,22 @@
 .nav-grupo-titulo { font-size: .72rem; color: var(--texto-3); font-weight: 600; padding: 8px 10px 4px; }
 .nav-item {
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px;
-  padding: 8px 10px; border-radius: 7px; color: var(--texto-2); font-size: .875rem; font-weight: 500;
+  padding: 9px 12px; border-radius: var(--r); color: var(--texto-2); font-size: .9rem; font-weight: 500; min-height: 40px;
   text-decoration: none !important; transition: background var(--t-rapido), color var(--t-rapido), transform var(--t-rapido);
 }
 .nav-item .ico { width: 19px; height: 19px; flex: none; }
 .nav-item:hover { background: var(--card-2); color: var(--texto); }
-.nav-item.ativo { color: var(--texto); background: var(--card-2); font-weight: 600; }
-.nav-item.ativo::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--roxo); }
-.nav-item.ativo .ico { color: var(--roxo-2); }
+.nav-item.ativo { color: var(--texto); background: var(--card); font-weight: 600; box-shadow: inset 0 0 0 1px var(--borda); }
+.nav-item.ativo::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--acento); }
+.nav-item.ativo .ico { color: var(--marca); }
 
-.sidebar-rodape { border-top: 1px solid var(--borda); padding-top: var(--e3); }
-.rodape-user { display: flex; align-items: center; gap: 10px; padding: 4px 6px; }
-.rodape-user b { display: block; font-size: .86rem; }
-.rodape-user small { color: var(--texto-3); font-size: .72rem; }
+.sidebar-rodape { border-top: 1px solid var(--borda); padding-top: var(--e3); display: flex; flex-direction: column; gap: 4px; }
+.rodape-user { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--r); color: var(--texto); text-decoration: none !important; min-width: 0; }
+.rodape-user:hover { background: var(--card-2); }
+.rodape-txt { min-width: 0; }
+.rodape-user b { display: block; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rodape-user small { display: block; color: var(--texto-3); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rodape-linha { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 8px; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); border: 1px solid var(--borda-2); color: var(--texto); font-weight: 700; flex: none; }
 .avatar .ico { width: 18px; height: 18px; }
 
@@ -100,7 +102,7 @@
 .bn-acao.ativo { box-shadow: 0 0 0 3px var(--marca-35); }
 
 /* Folha "Mais" */
-.folha-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 23, .55); opacity: 0; transition: opacity .25s; }
+.folha-fundo { position: fixed; inset: 0; z-index: 60; background: var(--veu); opacity: 0; transition: opacity .25s; }
 .folha-fundo.vis { opacity: 1; }
 .folha-mais {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; padding: 10px var(--e4) calc(var(--e5) + var(--seguro-inf));

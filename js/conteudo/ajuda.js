@@ -146,11 +146,11 @@ export const AJUDA = [
       'O menu ⋯ tem: Limpar conversa, Abrir na página do assistente e Ocultar o mascote.',
       'Ocultar não apaga a conversa. Para reativar, vá em Configurações ou na página Assistente do Sono.',
     ] },
-  { id: 'chat-limpar', cat: 'assistente', t: 'Limpar o chat e limites de mensagens', intro: 'A conversa fica salva neste navegador.',
+  { id: 'chat-limpar', cat: 'assistente', t: 'Limpar o chat e limites de mensagens', intro: 'A conversa fica salva na sua conta.',
     passos: ['Use "Limpar conversa" (menu ⋯ do mascote ou botão na página do assistente) e confirme.', 'Limites: 300 caracteres por mensagem, 1 mensagem por segundo e 20 por minuto.', 'São guardadas até 100 mensagens; as mais antigas saem sozinhas.'] },
 
   /* ---------- Dados ---------- */
-  { id: 'backup', cat: 'dados', t: 'Como salvar e restaurar uma cópia dos dados', intro: 'Seus dados ficam só neste navegador. A cópia serve para guardar ou levar para outro celular ou computador.',
+  { id: 'backup', cat: 'dados', t: 'Como salvar e restaurar uma cópia dos dados', intro: 'Seus dados já ficam salvos na sua conta. A cópia é um arquivo extra, para guardar onde você quiser.',
     passos: [
       'Em Configurações → Cópia de segurança, toque em "Baixar cópia dos meus dados". O arquivo .json leva noites, metas, preferências, dicas em prática e a conversa com o assistente.',
       '"Baixar planilha" gera um .csv que abre no Excel ou Google Planilhas (só as noites).',
@@ -162,13 +162,13 @@ export const AJUDA = [
     exemplo: 'Arquivo com 120 noites, das quais 100 você já tem iguais aqui: "Juntar" acrescenta só as 20 novas.',
     link: ['#config', 'Abrir Configurações'] },
   { id: 'apagar', cat: 'dados', t: 'Como apagar os dados', intro: 'Você pode remover tudo a qualquer momento.',
-    passos: ['Em Configurações, toque em "Apagar todos os dados".', 'Confirme: noites, metas, preferências, dicas e conversa são removidas deste navegador.', 'Dica: baixe uma cópia antes, se quiser guardar.'] },
+    passos: ['Em Configurações, toque em "Apagar todos os dados".', 'Confirme: noites, metas, nome, dicas e conversa são apagados da sua conta.', 'Dica: baixe uma cópia antes, se quiser guardar.'] },
   { id: 'demo', cat: 'dados', t: 'Dados de demonstração', intro: 'Para conhecer o site, carregue noites fictícias.',
     passos: ['Em Configurações, toque em "Carregar demonstração". As noites fictícias vão da inauguração do site (10/12/2026) até ontem, no máximo 60.', 'Esses registros ficam marcados como demonstração e aparece um aviso no Dashboard.', 'Toque em "Remover dados de demonstração" para apagá-los sem mexer nos seus registros reais.'] },
 
   /* ---------- Problemas ---------- */
-  { id: 'sumiram', cat: 'problemas', t: 'Meus dados sumiram', intro: 'Os dados ficam salvos apenas neste navegador e dispositivo.',
-    passos: ['Limpar o cache/dados do navegador apaga os registros.', 'Outro navegador, outro aparelho ou janela anônima não têm os mesmos dados.', 'Para não perder nada, baixe uma cópia de vez em quando (Configurações → Cópia de segurança).'] },
+  { id: 'sumiram', cat: 'problemas', t: 'Meus dados sumiram', intro: 'Seus dados ficam na sua conta, não no aparelho.',
+    passos: ['Confira se entrou com o mesmo e-mail usado antes (aparece no rodapé do menu e em Configurações → Sua conta).', 'Veja o indicador de nuvem: se mostrar alterações pendentes, conecte-se à internet para concluir o envio.', 'Limpar o navegador não apaga nada da conta; basta entrar de novo.'] },
   { id: 'grafico-vazio', cat: 'problemas', t: 'O gráfico está vazio ou pequeno', intro: 'Gráficos mostram apenas noites registradas no período escolhido.',
     passos: ['Verifique o filtro de período em Estatísticas.', 'A noite conta pela data em que você foi dormir.', 'Com poucos registros (até 3) o gráfico fica menor de propósito e mostra um aviso; com mais noites ele cresce e mostra tendências.'] },
   { id: 'importar-erro', cat: 'problemas', t: 'O arquivo não foi aceito na restauração', intro: 'O site só aceita arquivos que ele mesmo criou.',

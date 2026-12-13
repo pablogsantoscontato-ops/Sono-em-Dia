@@ -30,7 +30,7 @@ export function abrirBoasVindas() {
       <h2 id="bv-tit">Bem-vindo ao Sono em Dia</h2>
       <p class="modal-txt">Aqui você anota a hora em que dormiu e a hora em que acordou, e o site mostra se você está dormindo o suficiente.</p>
       <ul class="bv-lista">
-        <li>${icone('check')}<div><b>Sem cadastro e sem senha</b><span>Tudo fica guardado só neste aparelho.</span></div></li>
+        <li>${icone('check')}<div><b>Salvo na sua conta</b><span>Use no celular e no computador com o mesmo login.</span></div></li>
         <li>${icone('check')}<div><b>Leva poucos segundos por dia</b><span>De manhã, você confirma dois horários.</span></div></li>
       </ul>
       <div class="bv-acoes">
