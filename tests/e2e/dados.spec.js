@@ -99,7 +99,7 @@ test('outro aparelho recebe só as mudanças (cópia local + exclusão marcada)'
   await p2.locator('#f-ha').fill('06:30');
   await p2.getByRole('button', { name: 'Salvar registro' }).click();
   await esperarSalvo(p2);
-  expect(await noServidor(D2)).toHaveLength(1);
+  await expect.poll(async () => (await noServidor(D2)).length, { timeout: 20_000 }).toBe(1);
   await p1.context().close(); await p2.context().close();
   const { c } = await clienteComo(EMAIL.B); // deixa a data livre para os próximos testes
   await c.from('registros_sono').delete().eq('data_dormir', D2);

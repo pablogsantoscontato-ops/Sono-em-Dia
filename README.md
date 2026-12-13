@@ -56,9 +56,9 @@ JavaScript (módulos ES) com [Vite](https://vite.dev/), [Supabase](https://supab
 ## Configurar o Supabase
 
 1. Crie um projeto e aplique os arquivos de `supabase/migrations/` em ordem (SQL Editor ou `supabase db push`).
-2. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chave publicável; **nunca** a `service_role`).
+2. O endereço e a chave **publicável** do Supabase já estão em `js/config/ambiente.js` (como no Proficiency Study). Para usar outro projeto, troque ali ou crie um `.env` (veja `.env.example`). **Nunca** use a `service_role`.
 3. Em **Authentication → URL Configuration**: *Site URL* com o endereço do site e, em *Redirect URLs*, o endereço seguido de `**` (e `http://localhost:5173/**` para desenvolvimento).
-4. Em **Authentication → Emails → SMTP Settings**, configure um SMTP próprio. O SMTP padrão do Supabase só envia para membros da organização e tem limite baixo por hora.
+4. E-mails sem SMTP próprio: o envio padrão do Supabase só entrega para e-mails da equipe do projeto e tem limite baixo por hora. Para cadastro funcionar para qualquer pessoa sem SMTP, desligue **Authentication → Sign In / Providers → Email → Confirm email**. Recuperação de senha por e-mail para todos exige um SMTP (há opções grátis, como Brevo ou Resend).
 
 ## Rodar localmente
 
@@ -81,8 +81,7 @@ Os testes E2E usam três contas **de teste** já confirmadas, informadas em `.en
 
 O workflow `.github/workflows/deploy.yml` testa, gera o build e publica a cada push na `main`.
 
-1. **Settings → Pages → Build and deployment → Source:** *GitHub Actions*.
-2. **Settings → Secrets and variables → Actions → Variables:** crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+Única configuração (uma vez): **Settings → Pages → Build and deployment → Source:** *GitHub Actions*. Não precisa criar variáveis.
 
 ## Créditos
 
