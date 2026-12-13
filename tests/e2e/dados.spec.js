@@ -74,7 +74,8 @@ test('outro aparelho recebe só as mudanças (cópia local + exclusão marcada)'
   await p1.locator('#f-hd').fill('23:00');
   await p1.locator('#f-ha').fill('07:00');
   await p1.getByRole('button', { name: 'Salvar registro' }).click();
-  await esperarSalvo(p1);
+  // "Tudo salvo" já aparece antes do envio (a fila espera um instante): confere no servidor.
+  await expect.poll(async () => (await noServidor(D2)).length, { timeout: 20_000 }).toBe(1);
   // aparelho 2 recarrega: a noite chega pela leitura incremental e fica na cópia local
   await p2.reload();
   await p2.evaluate(() => { location.hash = 'registrar'; });
@@ -88,9 +89,10 @@ test('outro aparelho recebe só as mudanças (cópia local + exclusão marcada)'
   await p1.evaluate(() => { location.hash = 'registrar'; });
   await p1.getByRole('button', { name: 'Excluir registro de 10/12/2026' }).click();
   await p1.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
-  await esperarSalvo(p1);
+  await expect.poll(async () => (await noServidor(D2)).length, { timeout: 20_000 }).toBe(0);
   await p2.reload();
   await p2.evaluate(() => { location.hash = 'registrar'; });
+  await expect(p2.locator('#hist-qtd')).toBeVisible(); // histórico já carregou (senão o "não contém" passa cedo demais)
   await expect(p2.locator('main')).not.toContainText('10 de dezembro de 2026');
   // mesma data pode ser registrada de novo depois de apagada
   await p2.evaluate(() => { location.hash = 'registrar?novo=1'; });
