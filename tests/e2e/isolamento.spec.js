@@ -31,12 +31,25 @@ test('conta B não lê, não altera e não apaga dados da conta A', async () => 
 
 test('sem login, a API não devolve nenhum dado', async () => {
   const anon = createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
-  for (const t of ['registros_sono', 'perfis', 'conversas_assistente']) {
+  for (const t of ['registros_sono', 'perfis', 'conversas_assistente', 'ajustes']) {
     const r = await anon.from(t).select('*').limit(5);
     expect(r.data ?? []).toEqual([]);
   }
   const ins = await anon.from('registros_sono').insert({ data_dormir: '2030-01-01', hora_dormir: '23:00', data_acordar: '2030-01-02', hora_acordar: '07:00' });
   expect(ins.error).toBeTruthy();
+  const rpc = await anon.rpc('excluir_minha_conta');
+  expect(rpc.error).toBeTruthy();
+});
+
+test('ajustes: cada conta só vê e altera os próprios', async () => {
+  const a = await clienteComo(EMAIL.A), b = await clienteComo(EMAIL.B);
+  expect((await a.c.from('ajustes').upsert({ user_id: a.user.id, chave: 'tema', valor: 'claro' }, { onConflict: 'user_id,chave' })).error).toBeNull();
+  expect((await b.c.from('ajustes').select('*').eq('user_id', a.user.id)).data).toEqual([]);
+  expect((await b.c.from('ajustes').insert({ user_id: a.user.id, chave: 'tema', valor: 'escuro' })).error).toBeTruthy();
+  const upd = await b.c.from('ajustes').update({ valor: 'escuro' }).eq('user_id', a.user.id).select();
+  expect(upd.data ?? []).toEqual([]);
+  expect((await a.c.from('ajustes').select('valor').eq('chave', 'tema').single()).data.valor).toBe('claro');
+  await a.c.from('ajustes').delete().eq('user_id', a.user.id);
 });
 
 test('banco recusa dados inválidos mesmo vindos direto da API', async () => {

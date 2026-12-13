@@ -42,7 +42,7 @@ const TELAS = {
     </div>`,
   cadastrar: () => `
     <h1 class="auth-titulo">Criar conta</h1>
-    <p class="auth-sub">Suas noites ficam salvas na sua conta, com acesso só seu.</p>
+    <p class="auth-sub">Suas noites ficam salvas na sua conta, não no navegador, com acesso só seu.</p>
     <form class="auth-form" data-acao="cadastrar" novalidate>
       <div class="campo"><label for="a-nome">Como quer ser chamado <span class="opcional">(opcional)</span></label>
         <input id="a-nome" name="nome" autocomplete="given-name" maxlength="40"></div>

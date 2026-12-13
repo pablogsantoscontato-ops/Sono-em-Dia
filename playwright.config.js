@@ -22,7 +22,9 @@ export default defineConfig({
   webServer: { command: 'npx vite build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: true, timeout: 120_000 },
   projects: [
     // Fluxos de conta e dados: uma vez, no desktop.
-    { name: 'fluxos', testMatch: /(auth|dados|isolamento|graficos)\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
+    { name: 'fluxos', testMatch: /(auth|dados|isolamento|graficos)\.spec\.js/, grepInvert: /alterar senha/, use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
+    // Troca a senha da conta B: roda sozinho, depois dos outros fluxos (senão os testes que entram com B falham no meio).
+    { name: 'senha', testMatch: /auth\.spec\.js/, grep: /alterar senha/, dependencies: ['fluxos'], use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     // Layout, temas e contraste em vários aparelhos (emulação no Chromium).
     { name: 'desktop-windows-1920', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 }, userAgent: devices['Desktop Chrome'].userAgent } },
     { name: 'notebook-1366', testMatch: /layout\.spec\.js/, use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },

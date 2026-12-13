@@ -21,7 +21,7 @@ Site para registrar, acompanhar e entender seu sono — com dashboard, estatíst
 
 ## Privacidade e dados
 
-Os dados ficam na **sua conta** (Supabase/Postgres), protegidos por Row Level Security: cada pessoa só consegue ler e alterar as próprias noites, metas e conversa. O navegador guarda apenas o tema, as animações e, se estiver sem internet, as alterações que ainda não foram enviadas. A cópia de segurança (.json) e a planilha (.csv) continuam disponíveis em Configurações.
+Os dados ficam na **sua conta** (Supabase/Postgres), protegidos por Row Level Security: cada pessoa só consegue ler e alterar as próprias noites, metas e conversa. O navegador guarda uma cópia das noites (IndexedDB) para abrir rápido: a cada visita só o que mudou é baixado da conta. Sem internet, as alterações ficam na fila e são enviadas quando a conexão voltar. Sair da conta apaga a cópia. A cópia de segurança (.json) e a planilha (.csv) continuam disponíveis em Configurações.
 
 > O Sono em Dia é uma ferramenta de acompanhamento pessoal e não substitui orientação médica.
 
@@ -40,14 +40,25 @@ JavaScript (módulos ES) com [Vite](https://vite.dev/), [Supabase](https://supab
 | `js/calculos.js`, `js/graficos.js` | Cálculos, agregação e desenho dos gráficos |
 | `js/paginas/`, `js/componentes/` | Páginas e componentes de interface |
 | `supabase/migrations/` | Esquema, RLS e gatilhos do banco |
+
+### Estrutura do banco (modelo do Proficiency Study)
+
+- `perfis`: um por conta (nome, metas, preferências). Criado no cadastro por gatilho.
+- `registros_sono`: uma noite por linha. Excluir só marca `apagado = true` (e limpa a observação), para os outros aparelhos também removerem. Uma noite por data, contando só as não apagadas.
+- `ajustes`: chave → valor JSON (tema, animações). Segue a conta em qualquer aparelho.
+- `conversas_assistente`: histórico do assistente.
+- `excluir_minha_conta()`: a pessoa exclui a própria conta e tudo o que está nela.
+- `limpar_registros_apagados()`: roda todo dia às 03:30 UTC pelo `pg_cron` e remove de vez noites apagadas há mais de 30 dias.
+- Leitura incremental: o app pede só as linhas com `atualizado_em` depois do último cursor (com 2 min de sobreposição), em páginas por `(atualizado_em, id)`. Cópia local com mais de 25 dias é relida por inteiro.
+- Tudo com RLS por `auth.uid()`.
 | `tests/` | Testes unitários (`unit/`) e de ponta a ponta (`e2e/`) |
 
 ## Configurar o Supabase
 
 1. Crie um projeto e aplique os arquivos de `supabase/migrations/` em ordem (SQL Editor ou `supabase db push`).
-2. Copie `.env.example` para `.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (chave publicável; **nunca** a `service_role`).
+2. O endereço e a chave **publicável** do Supabase já estão em `js/config/ambiente.js` (como no Proficiency Study). Para usar outro projeto, troque ali ou crie um `.env` (veja `.env.example`). **Nunca** use a `service_role`.
 3. Em **Authentication → URL Configuration**: *Site URL* com o endereço do site e, em *Redirect URLs*, o endereço seguido de `**` (e `http://localhost:5173/**` para desenvolvimento).
-4. Em **Authentication → Emails → SMTP Settings**, configure um SMTP próprio. O SMTP padrão do Supabase só envia para membros da organização e tem limite baixo por hora.
+4. E-mails sem SMTP próprio: o envio padrão do Supabase só entrega para e-mails da equipe do projeto e tem limite baixo por hora. Para cadastro funcionar para qualquer pessoa sem SMTP, desligue **Authentication → Sign In / Providers → Email → Confirm email**. Recuperação de senha por e-mail para todos exige um SMTP (há opções grátis, como Brevo ou Resend).
 
 ## Rodar localmente
 
@@ -70,8 +81,7 @@ Os testes E2E usam três contas **de teste** já confirmadas, informadas em `.en
 
 O workflow `.github/workflows/deploy.yml` testa, gera o build e publica a cada push na `main`.
 
-1. **Settings → Pages → Build and deployment → Source:** *GitHub Actions*.
-2. **Settings → Secrets and variables → Actions → Variables:** crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+Única configuração (uma vez): **Settings → Pages → Build and deployment → Source:** *GitHub Actions*. Não precisa criar variáveis.
 
 ## Créditos
 

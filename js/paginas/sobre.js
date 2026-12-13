@@ -15,11 +15,11 @@ const TECNOLOGIAS = [
 ];
 const FAQ = [
   ['Preciso criar conta?', 'Sim. A conta guarda suas noites com segurança e permite usar o site em qualquer aparelho.'],
-  ['Onde ficam meus dados?', 'Na sua conta, num banco de dados protegido. Só você consegue ler e alterar suas noites.'],
+  ['Onde ficam meus dados?', 'Na sua conta, não no navegador. Ficam num banco de dados protegido, e só você consegue ler e alterar suas noites. Limpar o navegador ou trocar de aparelho não apaga nada: é só entrar de novo.'],
   ['Posso usar em mais de um dispositivo?', 'Sim. Entre com o mesmo e-mail e senha em qualquer celular ou computador.'],
   ['O Assistente do Sono usa inteligência artificial externa?', 'Não. Ele funciona localmente, no próprio site, com palavras-chave e reconhecimento de intenções.'],
   ['O site substitui uma avaliação médica?', 'Não. As informações são gerais e não servem como diagnóstico.'],
-  ['Funciona sem internet?', 'Depois de aberto, sim: você continua registrando e vendo gráficos. As alterações ficam guardadas no aparelho e são enviadas quando a conexão voltar.'],
+  ['Funciona sem internet?', 'Depois de aberto, sim: você continua registrando e vendo gráficos. As alterações esperam no aparelho só até a conexão voltar, e aí vão para a sua conta.'],
 ];
 
 export function montar(el) {
