@@ -8,6 +8,7 @@ const T_REG = 'registros_sono', T_PERFIL = 'perfis', T_CONVERSA = 'conversas_ass
 const COLUNAS_REG = 'id,data_dormir,hora_dormir,data_acordar,hora_acordar,latencia,despertares,tempo_acordado,sensacao,obs,demo,apagado,criado_em,atualizado_em';
 const PAGINA = 1000;     // limite padrão de linhas por resposta da API
 const LOTE = 500;        // linhas por gravação em lote
+const PARALELO = 4;      // páginas lidas ao mesmo tempo na primeira leitura
 
 const hhmm = (t) => (t ? String(t).slice(0, 5) : t);
 
@@ -67,6 +68,8 @@ export async function lerMudancas(desde = null, aoProgresso) {
   const { count, error } = await qc;
   if (error) falhar(error, 'Contagem dos registros');
   const total = count || 0;
+  // Primeira leitura (sem cópia local): páginas em paralelo, como antes. 30 anos ≈ 11 páginas.
+  if (!desde) return lerTudoEmParalelo(total, aoProgresso);
   const out = [];
   let chave = null; // posição dentro desta leitura: [atualizado_em, id]
   for (;;) {
@@ -84,6 +87,28 @@ export async function lerMudancas(desde = null, aoProgresso) {
     if (data.length < PAGINA) break;
   }
   return out;
+}
+
+async function lerTudoEmParalelo(total, aoProgresso) {
+  const inicios = []; for (let i = 0; i < total; i += PAGINA) inicios.push(i);
+  const paginas = new Array(inicios.length);
+  let feitas = 0;
+  for (let i = 0; i < inicios.length; i += PARALELO) {
+    const grupo = inicios.slice(i, i + PARALELO);
+    const res = await Promise.all(grupo.map(async (de) => {
+      const { data, error } = await supabase.from(T_REG).select(COLUNAS_REG)
+        .order('atualizado_em', { ascending: true }).order('id', { ascending: true }).range(de, de + PAGINA - 1);
+      if (error) falhar(error, 'Leitura dos registros');
+      return data;
+    }));
+    res.forEach((p, j) => { paginas[i + j] = p; });
+    feitas += grupo.length;
+    if (aoProgresso && total) aoProgresso(Math.min(total, feitas * PAGINA), total);
+  }
+  // Linha que mudou durante a leitura pode vir repetida: fica a versão mais nova.
+  const porId = new Map();
+  for (const l of paginas.flat()) { const ex = porId.get(l.id); if (!ex || l.atualizado_em >= ex.atualizado_em) porId.set(l.id, l); }
+  return [...porId.values()].map(linhaParaRegistro);
 }
 
 /** Lê todas as noites vivas (sem as apagadas). */
