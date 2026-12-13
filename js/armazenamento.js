@@ -14,6 +14,7 @@ import * as B from './servicos/banco.js';
 import * as S from './servicos/sincronizacao.js';
 import * as Cache from './servicos/cacheLocal.js';
 import { mesclarMudancas, inicioLeitura } from './servicos/mesclar.js';
+import { normalizarOcultas, CHAVE_AJUSTE_METRICAS } from './metricas.js';
 
 export const PREFIXO = 'sonoemdia:';
 export const VERSAO_DADOS = 3;
@@ -33,6 +34,7 @@ let metasAtual = { ...METAS_PADRAO };
 let prefsConta = { nome: '', mascote: true, boasVindas: false };
 let dicasAtual = [];
 let conversa = { mensagens: [], pendente: null };
+let metricasOcultasAtual = []; // cartões de Estatísticas ocultos (tabela ajustes, segue a conta)
 let carregado = false;
 
 export const getRevisao = () => revisao;
@@ -72,6 +74,7 @@ function aplicarAjustes(aj) {
   const loc = lerPrefsLocais();
   if (TEMAS.includes(aj.tema)) loc.tema = aj.tema;
   if (ANIMACOES.includes(aj.animacoes)) loc.animacoes = aj.animacoes;
+  if (CHAVE_AJUSTE_METRICAS in aj) metricasOcultasAtual = normalizarOcultas(aj[CHAVE_AJUSTE_METRICAS]);
   gravarPrefsLocais(loc);
 }
 
@@ -82,6 +85,7 @@ export async function carregarDados(user, aoProgresso) {
   metasAtual = { ...METAS_PADRAO, ...perfil.metas };
   prefsConta = { ...prefsConta, ...perfil.prefs };
   dicasAtual = perfil.dicas;
+  metricasOcultasAtual = [];
   aplicarAjustes(aj);
   conversa = { mensagens: msgs, pendente: null };
   const pendentes = S.iniciarSync(user.id, { rejeitado: aoRejeitar });
@@ -282,6 +286,15 @@ export function salvarPrefs(parcial) {
   if (Object.keys(remoto).length && usuario) S.salvarPerfilRemoto(remoto);
   notificar('prefs');
   return prefs();
+}
+
+/* ---------- Métricas ocultas na página Estatísticas ---------- */
+export const metricasOcultas = () => [...metricasOcultasAtual];
+export function salvarMetricasOcultas(lista) {
+  metricasOcultasAtual = normalizarOcultas(lista);
+  if (usuario) S.salvarAjusteRemoto(CHAVE_AJUSTE_METRICAS, metricasOcultasAtual);
+  notificar('prefs');
+  return metricasOcultas();
 }
 
 /* ---------- Dicas marcadas como "Vou praticar" ---------- */

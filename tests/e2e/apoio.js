@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 export const SENHA = process.env.E2E_SENHA;
-export const EMAIL = { A: process.env.E2E_EMAIL_A, B: process.env.E2E_EMAIL_B, C: process.env.E2E_EMAIL_C };
+export const EMAIL = { A: process.env.E2E_EMAIL_A, B: process.env.E2E_EMAIL_B, C: process.env.E2E_EMAIL_C, D: process.env.E2E_EMAIL_D };
 
 /** Registra erros de console e de página; o teste falha se houver algum. */
 export function vigiarConsole(page) {

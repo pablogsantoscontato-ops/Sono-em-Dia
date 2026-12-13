@@ -447,3 +447,9 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
 #sec-backup .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }
 .filtros-linha { display: flex; gap: 10px; flex-wrap: wrap; }
 .filtros-linha .campo { flex: 1 1 160px; max-width: 260px; margin: 0; }
+
+/* Estatísticas: mostrar ou ocultar métricas */
+.metricas-cab { display: flex; justify-content: flex-end; margin-bottom: var(--e3); }
+.metricas-painel { display: grid; gap: var(--e3); margin-bottom: var(--e4); }
+.metricas-painel .chip[aria-pressed="false"] { opacity: .7; text-decoration: line-through; }
+.metricas-todas-ocultas { margin: 0; }

@@ -5,9 +5,11 @@
    ========================================================== */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, registros, lerBruto, gravarBruto, removerBruto } from '../armazenamento.js';
+import { metas, registros, lerBruto, gravarBruto, removerBruto, apagarTudo } from '../armazenamento.js';
 import { detectarComando, prepararComando, executarAcao } from './acoes.js';
 import { interpretarNoite } from './interpretarNoite.js';
+import { normalizarMensagem } from './normalizar.js';
+import { confirmacaoExata, TEXTO_APAGADO, TEXTO_CANCELADO } from './apagarTudo.js';
 
 /* ---------- Limites (fáceis de ajustar) ---------- */
 export const LIMITES = {
@@ -45,10 +47,7 @@ carregar();
 export function recarregarHistorico() { carregar(); avisar('limpo'); }
 
 /* ---------- Normalização ---------- */
-export function normalizarMensagem(txt) {
-  return String(txt || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9:\s]/g, ' ').replace(/\s+/g, ' ').trim();
-}
+export { normalizarMensagem };
 
 /* ---------- Catálogo de intenções (adicione novas aqui) ---------- */
 const INTENCOES = [
@@ -361,6 +360,11 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   if (!viaBotao && !ehSim && !ehNao) return false;
   if (p.tipo === 'completar' && !ehNao) return false;
   marcarUsado(p.msg);
+  if (p.tipo === 'apagarTudo') { // botão Cancelar (nunca apaga por aqui: só digitando "Eu confirmo")
+    estado.pendente = null;
+    adicionar('bot', 'Tudo bem, não apaguei nada.');
+    return true;
+  }
   if (p.tipo === 'completar') {
     estado.pendente = null;
     adicionar('bot', 'Tudo bem, não registrei nada.');
@@ -419,6 +423,10 @@ function aplicarComando(cmd) {
     const m = adicionar('bot', p.texto, p.botoes);
     estado.pendente = { tipo: 'completar', falta: p.completar.falta, dados: p.completar.dados, msg: m.id };
     salvarHistorico();
+  } else if (p.confirmarFrase) {
+    const m = adicionar('bot', p.texto, p.botoes);
+    estado.pendente = { tipo: 'apagarTudo', msg: m.id };
+    salvarHistorico();
   } else if (p.confirmar) {
     const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
     estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
@@ -448,8 +456,20 @@ function completarNoite(texto) {
   return aplicarComando({ tipo: 'registrar', horaDormir: r.horaDormir, horaAcordar: r.horaAcordar, dia: r.dia, sensacao: r.sensacao });
 }
 
+/** Resposta ao pedido de apagar tudo: só "Eu confirmo" (exato) apaga; qualquer outra coisa cancela. */
+function responderApagarTudo(texto) {
+  marcarUsado(estado.pendente.msg);
+  estado.pendente = null;
+  if (!confirmacaoExata(texto)) return void adicionar('bot', TEXTO_CANCELADO);
+  apagarTudo(); // só a conta logada: o servidor aplica o RLS (user_id = auth.uid())
+  estado.mensagens = [];
+  avisar('limpo');
+  adicionar('bot', TEXTO_APAGADO);
+}
+
 /* ---------- Processamento ---------- */
 async function processar(texto) {
+  if (estado.pendente && estado.pendente.tipo === 'apagarTudo') return responderApagarTudo(texto);
   const id = identificarIntencao(texto);
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
@@ -526,5 +546,5 @@ export const TOPICOS_SUGESTOES = [
   { id: 'metas', titulo: 'Metas', icone: 'metas', itens: ['Estou conseguindo atingir minha meta?', 'Mudar minha meta para 8 horas'] },
   { id: 'horarios', titulo: 'Planejar horários', icone: 'planejador', itens: ['Se eu dormir agora e precisar acordar em 6 horas?', 'Que horas devo dormir para acordar às 07:00?'] },
   { id: 'bem', titulo: 'Dormir melhor', icone: 'dicas', itens: ['Como posso dormir melhor?', 'Por que estou acordando cansado?', 'Não consigo dormir, o que faço?'] },
-  { id: 'site', titulo: 'Usar o site', icone: 'config', itens: ['O que você sabe fazer?', 'Baixar cópia dos meus dados', 'Modo escuro', 'Abrir calendário', 'Abrir estatísticas'] },
+  { id: 'site', titulo: 'Usar o site', icone: 'config', itens: ['O que você sabe fazer?', 'Baixar cópia dos meus dados', 'Apagar todos os meus dados', 'Modo escuro', 'Abrir calendário', 'Abrir estatísticas'] },
 ];

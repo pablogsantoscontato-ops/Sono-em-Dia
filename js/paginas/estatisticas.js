@@ -1,7 +1,8 @@
 /* Estatísticas e gráficos com filtros de período. */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros } from '../armazenamento.js';
+import { registros, metricasOcultas, salvarMetricasOcultas } from '../armazenamento.js';
+import { METRICAS, alternarMetrica } from '../metricas.js';
 import { icone } from '../icones.js';
 import { $, $$, debounce, botaoAjuda, contar, aviso } from '../ui.js';
 import { graficoSobDemanda, cores, corClasse, htmlVazio, gradienteArea, hexAlpha } from '../graficos.js';
@@ -86,6 +87,13 @@ export function montar(el) {
       <button type="button" class="btn-icone" id="p-prox" aria-label="Próximo período" title="Próximo período">${icone('dir')}</button>
     </div>
     <div class="zoom-barra" id="zoom-barra" hidden><span id="zoom-txt"></span><button type="button" class="btn btn-sec btn-peq" id="zoom-voltar">${icone('esq')} Voltar ao período anterior</button></div>
+  </div>
+  <div class="metricas-cab entra">
+    <button type="button" class="btn btn-sec btn-peq" id="m-config" aria-expanded="false" aria-controls="m-painel">${icone('olho')} Mostrar ou ocultar métricas</button>
+  </div>
+  <div class="metricas-painel card" id="m-painel" hidden>
+    <p class="mini">Toque para ocultar ou exibir. A escolha fica salva na sua conta.</p>
+    <div class="chips" role="group" aria-label="Métricas exibidas">${METRICAS.map((m) => `<button type="button" class="chip" data-metrica="${m.id}" aria-pressed="true">${m.rotulo}</button>`).join('')}</div>
   </div>
   <section class="grade grade-resumo" id="resumo"></section>
   <section class="grade grade-graf">
@@ -209,22 +217,34 @@ export function montar(el) {
     $('#zoom-barra', el).hidden = !pilhaZoom.length;
     if (pilhaZoom.length) $('#zoom-txt', el).textContent = `Ampliado: ${D.fmtData(ini)} a ${D.fmtData(fim)}`;
     $('#g2-tit', el).textContent = { semana: 'Evolução semanal', mes: 'Evolução mensal', ano: 'Evolução anual' }[C.semanas(ini, fim).modo];
-    const tile = (ic, t, v, d) => `<div class="tile entra"><div class="tile-cab"><span class="tile-ic">${icone(ic)}</span>${t}</div><div class="tile-valor">${v}</div><div class="tile-desc">${d}</div></div>`;
+    const tile = (id, ic, t, v, d) => `<div class="tile entra" data-metrica="${id}"><div class="tile-cab"><span class="tile-ic">${icone(ic)}</span>${t}</div><div class="tile-valor">${v}</div><div class="tile-desc">${d}</div></div>`;
     if (!r.n) return `<div class="card span-all">${htmlVazio('Sem registros neste período. Escolha outro filtro ou registre noites.')}</div>`;
-    return [
-      tile('lua', 'Média diária', D.fmtDur(r.media, true), `Na cama: ${D.fmtDur(r.mediaCama, true)}`),
-      tile('zzz', 'Total no período', D.fmtDur(r.total, true), `${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`),
-      tile('estrela', 'Melhor noite', D.fmtDur(C.efetivo(r.melhor), true), D.fmtData(r.melhor.dataDormir)),
-      tile('menos', 'Noite mais curta', D.fmtDur(C.efetivo(r.pior), true), D.fmtData(r.pior.dataDormir)),
-      tile('metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}`),
-      tile('relogio', 'Regularidade', reg.score !== null ? `${reg.score}<small>/100</small>` : '—', reg.rotulo),
-      tile(ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (Math.round(ev) === 0 ? 'Igual' : (ev > 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true)), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
-    ].join('');
+    const ocultas = new Set(metricasOcultas());
+    if (ocultas.size === METRICAS.length) return '<p class="mini metricas-todas-ocultas span-all">Todas as métricas estão ocultas. Use "Mostrar ou ocultar métricas" para exibi-las de novo.</p>';
+    const tiles = {
+      media: () => tile('media', 'lua', 'Média diária', D.fmtDur(r.media, true), `Na cama: ${D.fmtDur(r.mediaCama, true)}`),
+      total: () => tile('total', 'zzz', 'Total no período', D.fmtDur(r.total, true), `${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`),
+      melhor: () => tile('melhor', 'estrela', 'Melhor noite', D.fmtDur(C.efetivo(r.melhor), true), D.fmtData(r.melhor.dataDormir)),
+      curta: () => tile('curta', 'menos', 'Noite mais curta', D.fmtDur(C.efetivo(r.pior), true), D.fmtData(r.pior.dataDormir)),
+      meta: () => tile('meta', 'metas', 'Meta atingida', `<span class="conta" data-n="${r.pct}">${r.pct}</span><small>%</small>`, `${r.atingidas} de ${r.n} ${r.n === 1 ? 'noite' : 'noites'}`),
+      regularidade: () => tile('regularidade', 'relogio', 'Regularidade', reg.score !== null ? `${reg.score}<small>/100</small>` : '—', reg.rotulo),
+      evolucao: () => tile('evolucao', ev !== null && ev < 0 ? 'descer' : 'subir', 'Evolução', ev === null ? '—' : (Math.round(ev) === 0 ? 'Igual' : (ev > 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true)), ev === null ? 'Sem dados no período anterior' : 'vs. período anterior equivalente'),
+    };
+    return METRICAS.filter((m) => !ocultas.has(m.id)).map((m) => tiles[m.id]()).join('');
   }
 
-  function atualizar(primeira) {
+  function atualizarResumo() {
     $('#resumo', el).innerHTML = resumoHTML();
     $$('.conta', el).forEach((x) => contar(x, +x.dataset.n));
+    const ocultas = new Set(metricasOcultas());
+    $$('#m-painel [data-metrica]', el).forEach((b) => {
+      const vis = !ocultas.has(b.dataset.metrica);
+      b.setAttribute('aria-pressed', String(vis));
+      b.innerHTML = `${icone(vis ? 'olho' : 'olhoFechado')} ${METRICAS.find((m) => m.id === b.dataset.metrica).rotulo}`;
+    });
+  }
+  function atualizar(primeira) {
+    atualizarResumo();
     Object.keys(gerar).forEach((k) => {
       if (primeira || !ctrls[k]) ctrls[k] = graficoSobDemanda($('#' + k, el), gerar[k]);
       else if (ctrls[k].chart) ctrls[k].atualizar(gerar[k]);
@@ -245,6 +265,16 @@ export function montar(el) {
     if (filtro === 'pers' && pers) { $('#p-ini', el).value = pers.ini; $('#p-fim', el).value = pers.fim; }
     $('#e-modo', el).value = modoEsc;
   }
+  /* Mostrar ou ocultar cartões de métricas (preferência salva na conta, tabela ajustes). */
+  $('#m-config', el).addEventListener('click', (e) => {
+    const p = $('#m-painel', el); p.hidden = !p.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!p.hidden));
+  });
+  $('#m-painel', el).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-metrica]'); if (!b) return;
+    salvarMetricasOcultas(alternarMetrica(metricasOcultas(), b.dataset.metrica));
+    atualizarResumo();
+  });
   $('#zoom-voltar', el).addEventListener('click', () => {
     const a = pilhaZoom.pop(); if (!a) return;
     ({ filtro, pers, desloc, modoEsc } = a);
