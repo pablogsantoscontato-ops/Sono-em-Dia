@@ -107,7 +107,9 @@ test('assistente: "Cochilei das 16:00 às 16:30" salva um cochilo', async ({ pag
   await expect(msgs).toContainText('Quanto tempo você levou');
   await page.waitForTimeout(1100);
   await falar(page, '5');
-  await page.locator('.msg-botoes button', { hasText: 'Correto' }).last().click();
+  await page.locator('.msg-botoes button', { hasText: 'Pular' }).last().click();
+  await expect(msgs).toContainText('Confira: cochilo');
+  await page.locator('.msg-botoes button', { hasText: 'Salvar' }).last().click();
   await expect(msgs).toContainText('Cochilo salvo!');
   await esperarSalvo(page);
   expect(await doDia(HOJE)).toEqual([{ tipo: 'cochilo', hora_dormir: '16:00:00', hora_acordar: '16:30:00', latencia: 5 }]);

@@ -41,10 +41,11 @@ test('Salvar não grava na hora: pergunta o tempo para pegar no sono', async () 
 test('resposta em texto → confirma o valor → "Correto" salva com esse tempo', async () => {
   await dizer('23 às 7');
   await clicar('Salvar');
-  const c = await dizer('demorei uns 20 minutos');
+  await dizer('demorei uns 20 minutos');
+  const c = await clicar('Normal');
   assert.match(c.texto, /20 min/);
   assert.equal(salvos.length, 0);
-  const r = await clicar('Correto');
+  const r = await clicar('Salvar');
   assert.equal(salvos.length, 1);
   assert.equal(salvos[0].latencia, 20);
   assert.equal(salvos[0].horaDormir, '23:00');
@@ -53,20 +54,20 @@ test('resposta em texto → confirma o valor → "Correto" salva com esse tempo'
 
 test('resposta em número e "meia hora"', async () => {
   await dizer('23 às 7'); await clicar('Salvar');
-  await dizer('10'); await clicar('Correto');
+  await dizer('10'); await clicar('Pular'); await clicar('Salvar');
   assert.equal(salvos[0].latencia, 10);
   await dizer('dormi 1 acordei 9'); await clicar('Salvar');
-  await dizer('meia hora'); await clicar('Correto');
+  await dizer('meia hora'); await clicar('Pular'); await clicar('Salvar');
   assert.equal(salvos[1].latencia, 30);
 });
 
 test('"Corrigir" volta a perguntar e não salva', async () => {
   await dizer('23 às 7'); await clicar('Salvar');
-  await dizer('15');
+  await dizer('15'); await clicar('Cansado');
   const p = await clicar('Corrigir');
   assert.match(p.texto, /quanto tempo/i);
   assert.equal(salvos.length, 0);
-  await dizer('5 min'); await clicar('Correto');
+  await dizer('5 min'); await clicar('Pular'); await clicar('Salvar');
   assert.equal(salvos[0].latencia, 5);
 });
 
@@ -78,10 +79,11 @@ test('texto que não é tempo: explica e continua esperando', async () => {
   assert.equal(salvos.length, 0);
 });
 
-test('"Correto" digitado também salva', async () => {
+test('"Salvar" digitado também salva', async () => {
   await dizer('23 às 7'); await clicar('Salvar');
   await dizer('uma hora');
-  await dizer('correto');
+  await dizer('pular');
+  await dizer('salvar');
   assert.equal(salvos.length, 1);
   assert.equal(salvos[0].latencia, 60);
 });

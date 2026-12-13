@@ -84,8 +84,10 @@ test('cochilo pelo chat: confirma, pergunta o tempo para pegar no sono e salva c
   assert.ok(c.botoes.some((b) => b.rotulo === 'É uma noite'));
   await clicar('Salvar');
   const l = await dizer('5');
-  assert.match(l.texto, /no cochilo de/);
-  await clicar('Correto');
+  assert.match(l.texto, /como você se sentiu ao acordar do cochilo/i);
+  const c2 = await clicar('Disposto');
+  assert.match(c2.texto, /^Confira: cochilo de .*acordou disposto/);
+  await clicar('Salvar');
   assert.equal(salvos.length, 1);
   assert.equal(salvos[0].tipo, 'cochilo');
   assert.equal(salvos[0].latencia, 5);
@@ -107,7 +109,8 @@ test('noite repetida: oferece "É um cochilo" e a troca salva como cochilo', asy
   assert.match(t.texto, /^Entendi assim: cochilo de/);
   await clicar('Salvar');
   await dizer('0');
-  await clicar('Correto');
+  await clicar('Pular');
+  await clicar('Salvar');
   assert.equal(salvos.length, 1);
   assert.equal(salvos[0].tipo, 'cochilo');
   assert.equal(salvos[0].id, undefined, 'não substitui a noite');

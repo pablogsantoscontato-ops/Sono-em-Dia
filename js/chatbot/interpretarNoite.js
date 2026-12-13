@@ -31,11 +31,12 @@ const UNIDADE_HORA = new Set(['hora', 'horas']);
 const PLANEJAMENTO = /\b(se|vou|vai|devo|deveria|preciso|precisar|pretendo|quero|queria|quanto|quantas|quantos|qual|que horas|calcula|calcular)\b/;
 
 export function sensacaoDe(n) {
-  if (/exaust|destruid|muito cansad|pessim/.test(n)) return 1;
-  if (/cansad|\bmal\b|sonolent/.test(n)) return 2;
-  if (/normal|mais ou menos|\bok\b/.test(n)) return 3;
-  if (/otim|muito bem|muito dispost|renovad|descansad/.test(n)) return 5;
-  if (/dispost|\bbem\b/.test(n)) return 4;
+  // Mesma escala do site (C.SENSACOES): 1 muito cansado … 5 muito disposto.
+  if (/exaust|destruid|muito cansad|pessim|acabad/.test(n)) return 1;
+  if (/otim|muito bem|muito dispost|renovad|muito descansad|bem descansad/.test(n)) return 5;
+  if (/(?<!des)cansad|\bmal\b|sonolent|com sono/.test(n)) return 2;
+  if (/descansad|dispost|\bbem\b/.test(n)) return 4;
+  if (/normal|mais ou menos|\bok\b|regular|razoavel/.test(n)) return 3;
   return null;
 }
 

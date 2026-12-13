@@ -7,7 +7,7 @@ import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, lerBruto, gravarBruto, removerBruto, apagarTudo } from '../armazenamento.js';
 import { detectarComando, prepararComando, executarAcao } from './acoes.js';
-import { interpretarNoite, interpretarLatencia } from './interpretarNoite.js';
+import { interpretarNoite, interpretarLatencia, sensacaoDe } from './interpretarNoite.js';
 import { normalizarMensagem } from './normalizar.js';
 import { confirmacaoExata, TEXTO_APAGADO, TEXTO_CANCELADO } from './apagarTudo.js';
 
@@ -373,22 +373,23 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
     return true;
   }
   if (!viaBotao && !ehSim && !ehNao) return false;
-  if ((p.tipo === 'completar' || p.tipo === 'latencia') && !ehNao) return false;
+  if (['completar', 'latencia', 'sensacao'].includes(p.tipo) && !ehNao) return false;
   marcarUsado(p.msg);
   if (p.tipo === 'apagarTudo') { // botão Cancelar (nunca apaga por aqui: só digitando "Eu confirmo")
     estado.pendente = null;
     adicionar('bot', 'Tudo bem, não apaguei nada.');
     return true;
   }
-  if (p.tipo === 'completar' || p.tipo === 'latencia') {
+  if (['completar', 'latencia', 'sensacao'].includes(p.tipo)) {
     estado.pendente = null;
     adicionar('bot', 'Tudo bem, não registrei nada.');
     return true;
   }
   if (p.tipo === 'acao' && p.acao === 'registrar') {
     // Salvar → primeiro pergunta o tempo para pegar no sono; "Corrigir" pergunta de novo.
-    if (ehSim && !p.latenciaOk) { perguntarLatencia(p.dados); return true; }
-    if (!ehSim && p.latenciaOk) { perguntarLatencia(p.dados, 'Sem problema. '); return true; }
+    // Depois: como acordou (se ainda não disse) e a confirmação do registro completo.
+    if (ehSim && !p.latenciaOk) { perguntarLatencia(p.dados, '', !!p.dados.sensacao); return true; }
+    if (!ehSim && p.latenciaOk) { perguntarLatencia(p.dados, 'Sem problema. ', false); return true; }
   }
   if (p.tipo === 'acao') {
     estado.pendente = null;
@@ -465,10 +466,10 @@ function irPara(destino, ancora) {
 }
 
 /* ---------- Tempo para pegar no sono (perguntado depois de "Salvar") ---------- */
-function perguntarLatencia(dados, prefixo = '') {
+function perguntarLatencia(dados, prefixo = '', sensacaoDada = false) {
   const m = adicionar('bot', `${prefixo}Quanto tempo você levou, em média, para pegar no sono? Pode responder em número ou do seu jeito, como "15 minutos" ou "meia hora".`,
     ['5 min', '15 min', '30 min'].map((t) => ({ rotulo: t, tipo: 'texto', valor: t })).concat([{ rotulo: 'Cancelar', tipo: 'nao' }]));
-  estado.pendente = { tipo: 'latencia', dados, msg: m.id };
+  estado.pendente = { tipo: 'latencia', dados, sensacaoDada, msg: m.id };
   salvarHistorico();
 }
 function receberLatencia(texto) {
@@ -484,9 +485,36 @@ function receberLatencia(texto) {
     return;
   }
   const dados = { ...p.dados, latencia: min };
-  const ef = C.efetivo(dados);
-  const m = adicionar('bot', `Entendi: ${min === 0 ? 'você dormiu na hora' : `${min < 60 ? `${min} ${min === 1 ? 'minuto' : 'minutos'}` : D.fmtDur(min)} para pegar no sono`}. Com isso, foram cerca de ${D.fmtDur(ef)} de sono ${C.ehCochilo(dados) ? 'no cochilo' : 'na noite'} de ${D.fmtData(dados.dataDormir)} (${dados.horaDormir} → ${dados.horaAcordar}). Está correto?`,
-    [{ rotulo: 'Correto', tipo: 'sim' }, { rotulo: 'Corrigir', tipo: 'nao' }]);
+  if (p.sensacaoDada) confirmarRegistro(dados);
+  else perguntarSensacao(dados);
+}
+
+/* ---------- Como acordou (mesmas opções do site) ---------- */
+const BOTOES_SENSACAO = C.SENSACOES.map((s) => ({ rotulo: s.rotulo, tipo: 'texto', valor: s.rotulo }))
+  .concat([{ rotulo: 'Pular', tipo: 'texto', valor: 'Pular' }, { rotulo: 'Cancelar', tipo: 'nao' }]);
+function perguntarSensacao(dados, texto) {
+  const m = adicionar('bot', texto || `E como você se sentiu ao acordar${C.ehCochilo(dados) ? ' do cochilo' : ''}? Toque numa opção ou escreva do seu jeito.`, BOTOES_SENSACAO);
+  estado.pendente = { tipo: 'sensacao', dados, msg: m.id };
+  salvarHistorico();
+}
+const PULAR = /^(pular|pula|pule|nao sei|sei la|tanto faz|prefiro nao dizer|sem resposta|nenhuma|deixa em branco)$/;
+function receberSensacao(texto) {
+  const p = estado.pendente;
+  const n = normalizarMensagem(texto);
+  marcarUsado(p.msg);
+  const num = /^[1-5]$/.test(n) ? +n : null;
+  const v = num || sensacaoDe(n);
+  if (!v && !PULAR.test(n)) return perguntarSensacao(p.dados, 'Não entendi. Toque numa opção ou escreva, por exemplo, "cansado", "normal" ou "descansado".');
+  confirmarRegistro({ ...p.dados, sensacao: v || null });
+}
+
+/** Mostra o registro completo e pergunta "É isso mesmo?" antes de salvar. */
+function confirmarRegistro(dados) {
+  const min = dados.latencia;
+  const lat = min === 0 ? 'dormiu na hora' : `${min < 60 ? `${min} ${min === 1 ? 'minuto' : 'minutos'}` : D.fmtDur(min)} para pegar no sono`;
+  const sens = dados.sensacao ? `acordou ${C.rotuloSensacao(dados.sensacao).toLowerCase()}` : 'sem informar como acordou';
+  const m = adicionar('bot', `Confira: ${C.ehCochilo(dados) ? 'cochilo' : 'noite'} de ${D.fmtData(dados.dataDormir)}, ${dados.horaDormir} → ${dados.horaAcordar}, ${lat}, ${sens}. São cerca de ${D.fmtDur(C.efetivo(dados))} de sono. É isso mesmo?`,
+    [{ rotulo: 'Salvar', tipo: 'sim' }, { rotulo: 'Corrigir', tipo: 'nao' }]);
   estado.pendente = { tipo: 'acao', acao: 'registrar', dados, latenciaOk: true, msg: m.id };
   salvarHistorico();
 }
@@ -522,6 +550,7 @@ async function processar(texto) {
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
   if (estado.pendente && estado.pendente.tipo === 'latencia') return receberLatencia(texto);
+  if (estado.pendente && estado.pendente.tipo === 'sensacao') return receberSensacao(texto);
   if (estado.pendente && estado.pendente.tipo === 'completar' && completarNoite(texto)) return;
   if (estado.pendente) marcarUsado(estado.pendente.msg);
   estado.pendente = null;
