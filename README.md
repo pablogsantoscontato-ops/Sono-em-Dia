@@ -13,7 +13,7 @@ Site para registrar, acompanhar e entender seu sono — com dashboard, estatíst
 - **Calendário** — visão mensal colorida pela meta; respeita anos bissextos.
 - **Metas e progresso** — meta de horas, horários desejados e acompanhamento.
 - **Planejador de Sono** — "que horas dormir", "que horas acordar" e calculadora de intervalo.
-- **Assistente do Sono** — chatbot 100% local que responde com base nos seus dados e também age: registra noites com horários em qualquer ordem e sem "h" ou ":" ("23 às 7", "hoje 19 até 04", "acordei 9 dormi 1"), confirmando antes de salvar, muda a meta, apaga o último registro, baixa seus dados, troca o tema e abre páginas — sempre com confirmação e botão Desfazer. Também disponível como mascote flutuante.
+- **Assistente do Sono** — chatbot 100% local que responde com base nos seus dados e também age: registra noites com horários em qualquer ordem e sem "h" ou ":" (ex.: "Dormi às 23:00 e acordei às 07:00"; também entende "23 às 7" ou "acordei 9 dormi 1"), confirmando antes de salvar, muda a meta, apaga o último registro, baixa seus dados, troca o tema e abre páginas — sempre com confirmação e botão Desfazer. Também disponível como mascote flutuante.
 - **Perguntas (FAQ)**, **Dicas** e **Ajuda** — com busca que ignora acentos e filtros por categoria. Nas Dicas, marque "Vou praticar" e acompanhe sua lista.
 - **Conta** — cadastro com confirmação por e-mail, login, recuperação e troca de senha, troca de e-mail, sessão persistente e indicador de sincronização.
 - **Configurações** — tema claro/escuro/sistema, animações reduzidas, cópia de segurança completa (baixar/restaurar arquivo .json, inclusive arrastando o arquivo), planilha CSV para Excel/Google Planilhas e apagar dados.

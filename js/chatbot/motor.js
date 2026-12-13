@@ -281,7 +281,7 @@ const RESPOSTAS = {
     return 'Dicas práticas: 1) durma e acorde em horários parecidos, inclusive no fim de semana; 2) deixe o celular longe da cama e evite telas 1 hora antes; 3) quarto escuro, silencioso e fresco; 4) evite cafeína no fim do dia; 5) pegue luz natural pela manhã.' + foco + ' Veja mais na página Dicas.';
   },
   site() {
-    return 'O jeito mais rápido de registrar é me mandar os horários, do jeito que for: "23 às 7" ou "dormi 23 acordei 7". Também dá para usar o cartão "Como foi a noite passada?" no Dashboard ou a página "Registrar sono" (botão + no celular), que aceita noites anteriores. Para editar ou excluir, use o histórico dessa página ou toque no dia no Calendário. Para guardar seus dados, peça "baixar cópia dos meus dados" ou vá em Configurações → Cópia de segurança.';
+    return 'O jeito mais rápido de registrar é me mandar os horários, como "Dormi às 23:00 e acordei às 07:00". Também dá para usar o cartão "Como foi a noite passada?" no Dashboard ou a página "Registrar sono" (botão + no celular), que aceita noites anteriores. Para editar ou excluir, use o histórico dessa página ou toque no dia no Calendário. Para guardar seus dados, peça "baixar cópia dos meus dados" ou vá em Configurações → Cópia de segurança.';
   },
 };
 
@@ -345,7 +345,7 @@ const VER_SUGESTOES = { rotulo: 'Ver sugestões', tipo: 'sugestoes' };
 function exemplos() { return [VER_SUGESTOES]; }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Desculpe, não entendi. Para registrar uma noite, mande só os horários do seu jeito: "23 às 7", "ontem das 22 às 03" ou "acordei 9 dormi 1". Também respondo sobre média, metas, evolução, horários e dicas. Toque em "Sugestões" para ver tudo o que eu sei fazer.', exemplos());
+  adicionar('bot', 'Desculpe, não entendi. Para registrar uma noite, mande os horários, por exemplo: "Dormi às 23:00 e acordei às 07:00" ou "Ontem, das 22:00 às 03:00". Também respondo sobre média, metas, evolução, horários e dicas. Toque em "Sugestões" para ver tudo o que eu sei fazer.', exemplos());
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);
@@ -369,7 +369,7 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   if (p.tipo === 'acao') {
     estado.pendente = null;
     if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
-    else if (p.acao === 'registrar') adicionar('bot', 'Tudo bem, não salvei. Se algum horário ficou errado, me mande de novo do seu jeito, por exemplo "23 às 7" ou "acordei 9 dormi 1".');
+    else if (p.acao === 'registrar') adicionar('bot', 'Tudo bem, não salvei. Se algum horário ficou errado, me mande de novo, por exemplo: "Dormi às 23:00 e acordei às 07:00".');
     else adicionar('bot', 'Tudo bem, não fiz nenhuma alteração.');
     return true;
   }
@@ -521,10 +521,10 @@ export function clicarBotao(msgId, indice) {
 
 /* Sugestões agrupadas por tópico do site: ficam atrás de um único botão "Sugestões". */
 export const TOPICOS_SUGESTOES = [
-  { id: 'registrar', titulo: 'Registrar uma noite', icone: 'registrar', itens: ['23 às 7', 'Hoje das 05 até agora', 'Ontem das 22 às 03', 'Acordei 9, dormi 1', 'Apagar o último registro'] },
+  { id: 'registrar', titulo: 'Registrar uma noite', icone: 'registrar', itens: ['Dormi às 23:00 e acordei às 07:00', 'Hoje, das 05:00 até agora', 'Ontem, das 22:00 às 03:00', 'Acordei às 09:00 e dormi à 01:00', 'Apagar o último registro'] },
   { id: 'sono', titulo: 'Meu sono', icone: 'estatisticas', itens: ['Quantas horas dormi esta semana?', 'Quanto dormi ontem?', 'Qual o total do mês?', 'Como está minha evolução?', 'Estou dormindo bem?'] },
   { id: 'metas', titulo: 'Metas', icone: 'metas', itens: ['Estou conseguindo atingir minha meta?', 'Mudar minha meta para 8 horas'] },
-  { id: 'horarios', titulo: 'Planejar horários', icone: 'planejador', itens: ['Se eu dormir agora e precisar acordar em 6 horas?', 'Que horas devo dormir para acordar às 7?'] },
+  { id: 'horarios', titulo: 'Planejar horários', icone: 'planejador', itens: ['Se eu dormir agora e precisar acordar em 6 horas?', 'Que horas devo dormir para acordar às 07:00?'] },
   { id: 'bem', titulo: 'Dormir melhor', icone: 'dicas', itens: ['Como posso dormir melhor?', 'Por que estou acordando cansado?', 'Não consigo dormir, o que faço?'] },
   { id: 'site', titulo: 'Usar o site', icone: 'config', itens: ['O que você sabe fazer?', 'Baixar cópia dos meus dados', 'Modo escuro', 'Abrir calendário', 'Abrir estatísticas'] },
 ];

@@ -26,10 +26,10 @@ export const PAGINAS_CHAT = [
 
 /** Detecta um comando. Retorna null se a mensagem for uma pergunta comum. */
 export function detectarComando(n, original) {
-  // Registrar noite: horários em qualquer ordem, com ou sem "h"/":" ("05 às 09 hoje", "acordei 9 dormi 1")
+  // Registrar noite: horários em qualquer ordem, com ou sem "h"/":" (ex.: 05 às 09 hoje; acordei 9 dormi 1)
   const noite = interpretarNoite(original, { agora: D.agora().hora });
   if (noite) {
-    if (noite.tipo === 'invalido') return { tipo: 'erro', texto: 'Algum horário ficou inválido. Tente assim: "23 às 7" ou "dormi 23h e acordei 7h".' };
+    if (noite.tipo === 'invalido') return { tipo: 'erro', texto: 'Algum horário ficou inválido. Tente assim: "Dormi às 23:00 e acordei às 07:00".' };
     if (noite.tipo === 'registrar') return { tipo: 'registrar', horaDormir: noite.horaDormir, horaAcordar: noite.horaAcordar, dia: noite.dia, sensacao: noite.sensacao };
     return { ...noite, falta: noite.tipo, tipo: 'completarNoite' };
   }
@@ -94,10 +94,10 @@ export function prepararComando(cmd) {
         ? `Entendi que você acordou às ${cmd.horaAcordar}. E que horas foi dormir?`
         : cmd.duracao ? `Entendi ${h(cmd.duracao)} de sono. Que horas você acordou?`
           : `Entendi que você foi dormir às ${cmd.horaDormir}. E que horas acordou?`;
-      return { texto: pergunta + ' Pode mandar só o número, como "7" ou "agora".', completar: { falta, dados: cmd }, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }] };
+      return { texto: pergunta + ' Pode mandar só o horário, como "07:00" ou "agora".', completar: { falta, dados: cmd }, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }] };
     }
     case 'pedirHorarios': return {
-      texto: 'Claro! Me diga os horários do jeito que preferir: "23 às 7", "dormi 23 acordei 7", "ontem das 22 às 03" ou "hoje das 05 até agora". Se quiser, diga também como acordou ("acordei cansado"). Ou use o formulário completo.',
+      texto: 'Claro! Me diga os horários, por exemplo: "Dormi às 23:00 e acordei às 07:00", "Ontem, das 22:00 às 03:00" ou "Hoje, das 05:00 até agora". Se quiser, diga também como acordou ("acordei cansado"). Ou use o formulário completo.',
       botoes: [{ rotulo: 'Abrir formulário', tipo: 'ir', valor: 'registrar?novo=1' }],
     };
     case 'registrar': {
@@ -140,7 +140,7 @@ export function prepararComando(cmd) {
     }
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
     case 'capacidades': return {
-      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("23 às 7", "ontem das 22 às 03"), mudar sua meta ("mudar minha meta para 7h30"), apagar o último registro, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
+      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("Dormi às 23:00 e acordei às 07:00"), mudar sua meta ("Mudar minha meta para 7h30"), apagar o último registro, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
       botoes: [{ rotulo: 'Ver sugestões', tipo: 'sugestoes' }],
     };
     default: return null;
