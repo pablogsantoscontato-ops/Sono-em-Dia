@@ -193,7 +193,7 @@ function iniciarApp() {
   /* Páginas de leitura se atualizam sozinhas quando os dados mudam (ex.: noite salva pelo assistente). */
   let tAtualizar = 0;
   aoMudar((tipo) => {
-    if ((tipo === 'registros' || tipo === 'metas') && ['dashboard', 'estatisticas', 'calendario', 'metas'].includes(paginaAtual)) {
+    if ((tipo === 'registros' || tipo === 'metas' || tipo === 'tudo') && ['dashboard', 'estatisticas', 'calendario', 'metas'].includes(paginaAtual)) {
       clearTimeout(tAtualizar);
       tAtualizar = setTimeout(() => { if (!document.querySelector('.rapido-ok')) navegar(); }, 300);
     }

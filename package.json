@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node --test tests/unit/*.test.js",
+    "test": "node --test --experimental-test-module-mocks tests/unit/*.test.js",
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {

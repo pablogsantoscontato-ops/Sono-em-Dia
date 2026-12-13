@@ -9,6 +9,7 @@ import * as C from '../calculos.js';
 import { metas, salvarMetas, registros, registroPorData, excluirRegistro, salvarRegistro, prefs, salvarPrefs } from '../armazenamento.js';
 import { montarNoite } from '../registroRapido.js';
 import { interpretarNoite, dataDaNoite } from './interpretarNoite.js';
+import { pedeApagarTudo, PERGUNTA_APAGAR_TUDO } from './apagarTudo.js';
 
 export const PAGINAS_CHAT = [
   { id: 'dashboard', nome: 'Dashboard', termos: ['dashboard', 'inicio', 'painel', 'pagina inicial', 'home'] },
@@ -26,6 +27,8 @@ export const PAGINAS_CHAT = [
 
 /** Detecta um comando. Retorna null se a mensagem for uma pergunta comum. */
 export function detectarComando(n, original) {
+  // Apagar todos os dados da conta: só depois de a pessoa digitar "Eu confirmo" (motor.js)
+  if (pedeApagarTudo(n)) return { tipo: 'apagarTudo' };
   // Registrar noite: horários em qualquer ordem, com ou sem "h"/":" (ex.: 05 às 09 hoje; acordei 9 dormi 1)
   const noite = interpretarNoite(original, { agora: D.agora().hora });
   if (noite) {
@@ -139,8 +142,9 @@ export function prepararComando(cmd) {
       return { texto: `Prazer, ${cmd.nome}! Vou te chamar assim daqui pra frente.`, botoes: antes ? [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'nome', dados: { nome: antes } } }] : [] };
     }
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
+    case 'apagarTudo': return { texto: PERGUNTA_APAGAR_TUDO, confirmarFrase: true, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }] };
     case 'capacidades': return {
-      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("Dormi às 23:00 e acordei às 07:00"), mudar sua meta ("Mudar minha meta para 7h30"), apagar o último registro, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
+      texto: 'Eu respondo perguntas sobre o seu sono e também faço coisas por você. Por exemplo: registrar uma noite ("Dormi às 23:00 e acordei às 07:00"), mudar sua meta ("Mudar minha meta para 7h30"), apagar o último registro ou todos os seus dados, baixar uma cópia dos seus dados, trocar o tema ("modo escuro") e abrir páginas ("abrir calendário").',
       botoes: [{ rotulo: 'Ver sugestões', tipo: 'sugestoes' }],
     };
     default: return null;
