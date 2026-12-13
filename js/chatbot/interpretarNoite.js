@@ -240,3 +240,37 @@ export function dataDaNoite({ dia = null, horaDormir, hoje, agora }) {
   if (hd === null || ag === null) return hoje;
   return hd <= ag ? hoje : somarDiasISO(hoje, -1);
 }
+
+/* ---------- Tempo para pegar no sono (minutos), em número ou texto ---------- */
+const NUM_PALAVRA = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90 };
+export const LATENCIA_MAX = 240;
+
+/**
+ * "10", "uns 15 min", "meia hora", "1h30", "uma hora e meia", "entre 10 e 20", "na hora".
+ * Retorna minutos (0 a 240) ou null se não entender.
+ */
+export function interpretarLatencia(texto) {
+  let n = normalizarFrase(texto);
+  if (!n) return null;
+  if (/\b(na hora|imediat|instant|nada|nenhum|zero)\b/.test(n) && !/\d/.test(n)) return 0;
+  if (/\b(rapidinho|rapido|logo|ligeiro)\b/.test(n) && !/\d/.test(n) && !/\b(meia|hora|minuto)/.test(n)) return 5;
+  // números por extenso → dígitos ("quarenta e cinco" → 45, "uma hora e meia" → 1 hora e meia)
+  n = n.replace(/\b(vinte|trinta|quarenta|cinquenta) e (um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)\b/g, (_, a, b) => String(NUM_PALAVRA[a] + NUM_PALAVRA[b]));
+  n = n.replace(/\b[a-z]+\b/g, (w) => (w in NUM_PALAVRA && !(w === 'um' || w === 'uma') ? String(NUM_PALAVRA[w]) : w));
+  n = n.replace(/\b(um|uma) (hora|h)\b/g, '1 $2');
+  n = n.replace(/\b(\d+)h(\d{1,2})\b/g, '$1 h $2').replace(/\b(\d+)(h|hs|min|mins|m)\b/g, '$1 $2');
+  let total = null;
+  // intervalo: "entre 10 e 20", "10 a 20", "10-20"
+  const iv = /\b(\d{1,3})\s*(?:e|a|ate|-|ou)\s*(\d{1,3})\s*(min|minutos?|m)?\b/.exec(n);
+  const horas = /\b(\d{1,2})\s*(?:h|hs|hora|horas)\b(?:\s*(?:e\s*)?(meia|\d{1,2})\s*(?:min|minutos?)?)?/.exec(n);
+  if (horas) total = +horas[1] * 60 + (horas[2] === 'meia' ? 30 : +(horas[2] || 0));
+  else if (/\bmeia hora\b/.test(n)) total = 30;
+  else if (/\bhora\b/.test(n) && !/\d/.test(n)) total = 60;
+  else if (iv && +iv[2] > +iv[1] && !/\b(hora|h)\b/.test(n)) total = Math.round((+iv[1] + +iv[2]) / 2);
+  else {
+    const m = /\b(\d{1,3})\b/.exec(n);
+    if (m) total = +m[1];
+  }
+  if (total === null || !Number.isFinite(total) || total < 0 || total > LATENCIA_MAX) return null;
+  return total;
+}
