@@ -150,3 +150,9 @@ test('pedido do Pablo: "dormi 19 acordei 03" e "Hoje 19 até 04"', () => {
   // às 08:47, "hoje 19 até 04" é a noite que acabou: deitou dia 12, acordou dia 13
   assert.equal(dataDaNoite({ dia: 'hoje', horaDormir: '19:00', hoje: HOJE, agora: '08:47' }), '2026-12-12');
 });
+
+test('sensação: "descansado" não vira cansado', () => {
+  assert.equal(ler('dormi 23 acordei 7 descansada').sensacao, 4);
+  assert.equal(ler('dormi 23 acordei 7 bem descansado').sensacao, 5);
+  assert.equal(ler('dormi 23 acordei 7 cansada').sensacao, 2);
+});
