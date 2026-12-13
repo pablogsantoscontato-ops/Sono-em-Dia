@@ -3,6 +3,8 @@ import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { registros, metricasOcultas, salvarMetricasOcultas } from '../armazenamento.js';
 import { METRICAS, alternarMetrica } from '../metricas.js';
+
+const ICONES_METRICA = { media: 'lua', total: 'zzz', melhor: 'estrela', curta: 'menos', meta: 'metas', regularidade: 'relogio', evolucao: 'subir' };
 import { icone } from '../icones.js';
 import { $, $$, debounce, botaoAjuda, contar, aviso } from '../ui.js';
 import { graficoSobDemanda, cores, corClasse, htmlVazio, gradienteArea, hexAlpha } from '../graficos.js';
@@ -89,11 +91,15 @@ export function montar(el) {
     <div class="zoom-barra" id="zoom-barra" hidden><span id="zoom-txt"></span><button type="button" class="btn btn-sec btn-peq" id="zoom-voltar">${icone('esq')} Voltar ao período anterior</button></div>
   </div>
   <div class="metricas-cab entra">
-    <button type="button" class="btn btn-sec btn-peq" id="m-config" aria-expanded="false" aria-controls="m-painel">${icone('olho')} Mostrar ou ocultar métricas</button>
+    <div class="metricas-tit"><h2>Resumo do período</h2><span class="mini" id="m-cont" aria-live="polite"></span></div>
+    <button type="button" class="btn btn-sec btn-peq" id="m-config" aria-expanded="false" aria-controls="m-painel">${icone('ajustes')} Personalizar</button>
   </div>
   <div class="metricas-painel card" id="m-painel" hidden>
-    <p class="mini">Toque para ocultar ou exibir. A escolha fica salva na sua conta.</p>
-    <div class="chips" role="group" aria-label="Métricas exibidas">${METRICAS.map((m) => `<button type="button" class="chip" data-metrica="${m.id}" aria-pressed="true">${m.rotulo}</button>`).join('')}</div>
+    <div class="mpn-cab">
+      <div><h3>Métricas exibidas</h3><p class="mini">Ative ou desative cada cartão. A escolha fica salva na sua conta.</p></div>
+      <button type="button" class="btn btn-fantasma btn-peq" id="m-todas">Mostrar todas</button>
+    </div>
+    <ul class="metricas-lista" aria-label="Métricas exibidas">${METRICAS.map((m) => `<li><button type="button" role="switch" class="m-item" data-metrica="${m.id}" aria-checked="true"><span class="m-ic" aria-hidden="true">${icone(ICONES_METRICA[m.id])}</span><span class="m-rot">${m.rotulo}</span><span class="m-switch" aria-hidden="true"></span></button></li>`).join('')}</ul>
   </div>
   <section class="grade grade-resumo" id="resumo"></section>
   <section class="grade grade-graf">
@@ -220,7 +226,7 @@ export function montar(el) {
     const tile = (id, ic, t, v, d) => `<div class="tile entra" data-metrica="${id}"><div class="tile-cab"><span class="tile-ic">${icone(ic)}</span>${t}</div><div class="tile-valor">${v}</div><div class="tile-desc">${d}</div></div>`;
     if (!r.n) return `<div class="card span-all">${htmlVazio('Sem registros neste período. Escolha outro filtro ou registre noites.')}</div>`;
     const ocultas = new Set(metricasOcultas());
-    if (ocultas.size === METRICAS.length) return '<p class="mini metricas-todas-ocultas span-all">Todas as métricas estão ocultas. Use "Mostrar ou ocultar métricas" para exibi-las de novo.</p>';
+    if (ocultas.size === METRICAS.length) return '<p class="mini metricas-todas-ocultas span-all">Todas as métricas estão ocultas. Use "Personalizar" para exibi-las de novo.</p>';
     const tiles = {
       media: () => tile('media', 'lua', 'Média diária', D.fmtDur(r.media, true), `Na cama: ${D.fmtDur(r.mediaCama, true)}`),
       total: () => tile('total', 'zzz', 'Total no período', D.fmtDur(r.total, true), `${r.n} ${r.n === 1 ? 'noite registrada' : 'noites registradas'}`),
@@ -237,11 +243,10 @@ export function montar(el) {
     $('#resumo', el).innerHTML = resumoHTML();
     $$('.conta', el).forEach((x) => contar(x, +x.dataset.n));
     const ocultas = new Set(metricasOcultas());
-    $$('#m-painel [data-metrica]', el).forEach((b) => {
-      const vis = !ocultas.has(b.dataset.metrica);
-      b.setAttribute('aria-pressed', String(vis));
-      b.innerHTML = `${icone(vis ? 'olho' : 'olhoFechado')} ${METRICAS.find((m) => m.id === b.dataset.metrica).rotulo}`;
-    });
+    $$('#m-painel [data-metrica]', el).forEach((b) => b.setAttribute('aria-checked', String(!ocultas.has(b.dataset.metrica))));
+    const vis = METRICAS.length - ocultas.size;
+    $('#m-cont', el).textContent = vis === METRICAS.length ? 'Todas as métricas visíveis' : `${vis} de ${METRICAS.length} métricas visíveis`;
+    $('#m-todas', el).disabled = ocultas.size === 0;
   }
   function atualizar(primeira) {
     atualizarResumo();
@@ -275,6 +280,7 @@ export function montar(el) {
     salvarMetricasOcultas(alternarMetrica(metricasOcultas(), b.dataset.metrica));
     atualizarResumo();
   });
+  $('#m-todas', el).addEventListener('click', () => { salvarMetricasOcultas([]); atualizarResumo(); });
   $('#zoom-voltar', el).addEventListener('click', () => {
     const a = pilhaZoom.pop(); if (!a) return;
     ({ filtro, pers, desloc, modoEsc } = a);

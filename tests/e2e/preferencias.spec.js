@@ -76,14 +76,14 @@ test('ocultar e exibir métricas, salvo na conta', async ({ page, browser }) => 
   const resumo = page.locator('#resumo');
   await expect(resumo.locator('.tile')).toHaveCount(7);
 
-  await page.getByRole('button', { name: 'Mostrar ou ocultar métricas' }).click();
+  await page.getByRole('button', { name: 'Personalizar' }).click();
   const painel = page.locator('#m-painel');
-  await painel.getByRole('button', { name: 'Média diária' }).click();
-  await painel.getByRole('button', { name: 'Evolução' }).click();
+  await painel.getByRole('switch', { name: 'Média diária' }).click();
+  await painel.getByRole('switch', { name: 'Evolução' }).click();
   await expect(resumo.locator('.tile')).toHaveCount(5);
   await expect(resumo).not.toContainText('Média diária');
   await expect(resumo).not.toContainText('Evolução');
-  await expect(painel.getByRole('button', { name: 'Média diária' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(painel.getByRole('switch', { name: 'Média diária' })).toHaveAttribute('aria-checked', 'false');
   await esperarSalvo(page);
   await expect.poll(async () => (await c.from('ajustes').select('valor').eq('user_id', user.id).eq('chave', 'metricas_ocultas').maybeSingle()).data?.valor, { timeout: 20_000 }).toEqual(['media', 'evolucao']);
 
@@ -98,8 +98,8 @@ test('ocultar e exibir métricas, salvo na conta', async ({ page, browser }) => 
   await ctx2.close();
 
   // Exibir de novo
-  await painel.getByRole('button', { name: 'Média diária' }).click();
-  await painel.getByRole('button', { name: 'Evolução' }).click();
+  await painel.getByRole('switch', { name: 'Média diária' }).click();
+  await painel.getByRole('switch', { name: 'Evolução' }).click();
   await expect(resumo.locator('.tile')).toHaveCount(7);
   await esperarSalvo(page);
   await expect.poll(async () => (await c.from('ajustes').select('valor').eq('user_id', user.id).eq('chave', 'metricas_ocultas').maybeSingle()).data?.valor, { timeout: 20_000 }).toEqual([]);
